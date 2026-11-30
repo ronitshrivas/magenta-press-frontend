@@ -1,0 +1,462 @@
+[
+  {
+    "name": "https://fonts.googleapis.com/css?family=Roboto:400,100,300,500,700,900",
+    "type": "link"
+  },
+  {
+    "name": "https://fonts.googleapis.com/css?family=Roboto+Condensed:400,300",
+    "type": "link"
+  },
+  {
+    "name": "https://www.magentapress.in/css/reval.css?v=16052022",
+    "type": "link"
+  },
+  {
+    "name": "https://www.magentapress.in/css/slick.css?v=16052022",
+    "type": "link"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/require.js",
+    "type": "script"
+  },
+  {
+    "name": "https://fonts.googleapis.com/css?family=Merriweather:300,400,700,700i,900",
+    "type": "css"
+  },
+  {
+    "name": "https://fonts.googleapis.com/css?family=Open+Sans:300,400,400i,600,700,800",
+    "type": "css"
+  },
+  {
+    "name": "https://connect.facebook.net/en_US/fbevents.js",
+    "type": "script"
+  },
+  {
+    "name": "https://www.google-analytics.com/analytics.js",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/images/main-bg.png",
+    "type": "css"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/main16052022.js?v=16052022",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/constants/constants.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/jquery-1.11.2.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/storageswitch.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/bootstrap.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/zoom.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/zoom-ui-default.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/Custom.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/progressbar.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/slick.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-resource.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-ui-router.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-filter.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-cookies.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/ngStorage.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/jquery.scrollbar.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-sanitize.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/ladda/angular-ladda.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-google-plus.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-uuid.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/CryptoJSCipher.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/filters/filter.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/directive/directive.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/service/services.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/ngprogress.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/scripts/zoom-function.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-slick.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/aes.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/ladda/ladda.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/angular-crypto.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/libs/ladda/spin.min.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/app.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://apis.google.com/js/client.js",
+    "type": "script"
+  },
+  {
+    "name": "https://api.magentapress.in/api/Token/GenerateSecurityToken",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/api/Token/GenerateSecurityToken",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/api/Token/GenerateSecurityToken",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/controllers/header/HeaderController.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/controllers/innersearch/InnerSearchController.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/controllers/footer/FooterController.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/angular/controllers/home/ContentController.js?v=23102021",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/partials/header/header.html",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://www.magentapress.in/partials/header/innersearch.html",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://www.magentapress.in/partials/common/body.html",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://www.magentapress.in/partials/footer/footer.html",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/api/Page/GetFooterMenu",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://www.magentapress.in/partials/common/content.html",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://www.google-analytics.com/j/collect?v=1&_v=j102&a=1151076650&t=pageview&_s=1&dl=https%3A%2F%2Fwww.magentapress.in%2F&dp=%2F&ul=en-us&dt=Magentapress&sr=1440x1000&vp=1440x1000&_u=KEBAAEABEAAAACAAI~&jid=1107282801&gjid=1680827380&cid=277702495.1795505117&tid=UA-89794827-1&_gid=877491428.1795505117&_r=1&_slc=1&z=1551703096",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://www.google-analytics.com/plugins/ua/ecommerce.js",
+    "type": "script"
+  },
+  {
+    "name": "https://www.magentapress.in/images/Banner-BG.png",
+    "type": "css"
+  },
+  {
+    "name": "https://api.magentapress.in/api/category/GetStoreCategories",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/api/banner/GetBanners",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/api/News/GetHomeNews",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/Api/Page/GetPageContent",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/Api/Page/GetPageContent",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/api/Page/GetFooterMenu",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/api/Config/SiteOptions",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://api.magentapress.in/Api/Page/GetPageContent",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://www.magentapress.in/images/home.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/about.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/SriM-logo.png",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/user.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/book-icon.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/compact-disc.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/dvd-disc.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/usb.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/e-book.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/download.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/stores.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/popup.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/img-footer-paymenticons.png",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/revalsys.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/icon-right-symbol.png",
+    "type": "css"
+  },
+  {
+    "name": "https://www.googletagmanager.com/gtag/js?id=G-LSB2PTLC3C&cx=c&_slc=1",
+    "type": "script"
+  },
+  {
+    "name": "https://api.magentapress.in/Api/Products/GetHomePageProducts",
+    "type": "xmlhttprequest"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/play-icon.png",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/Bhakthi-Yoga.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/bhagvatam-latest.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/the-guru.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/magenta-fb-icon.png",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/magenta-youtube-icon.png",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/magenta-twitter-icon.png",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/magenta-insta-icon.png",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/images/sri-m.png",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/HomePageContentImages/306/LargeImages/jkupannishads.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static03.magentapress.in/HomePageContentImages/305/LargeImages/coveroption1.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static02.magentapress.in/HomePageContentImages/304/LargeImages/album2option2.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/HomePageContentImages/303/LargeImages/album1option1.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static02.magentapress.in/HomePageContentImages/301/LargeImages/image1.png",
+    "type": "img"
+  },
+  {
+    "name": "https://www.google-analytics.com/g/collect?v=2&tid=G-LSB2PTLC3C&gtm=45je6bh1v9128855933za20gxf1&_p=1795505119075&gcd=13l3l3l3l2l1&npa=0&dma=0&_eu=ABAIAEAC&cid=277702495.1795505117&frm=0&pscdl=noapi&rcb=7&sr=1440x1000&uaa=x86&uab=64&uafvl=Chromium%3B155.0.8059.12%7CNot(A%253ABrand%3B24.0.0.0&uam=&uamb=0&uap=Linux&uapv=&uaw=0&ul=en-us&_s=1&tag_exp=115616985~115938466~115938469~120213116~120385422~120469145~120469153~121246026~121246034&dl=https%3A%2F%2Fwww.magentapress.in%2F&dp=%2F&dt=Magentapress&sid=1795505120&sct=1&seg=0&en=page_view&_fv=1&_ss=1&_ee=1&tfd=20153",
+    "type": "fetch"
+  },
+  {
+    "name": "https://stats.g.doubleclick.net/g/collect?v=2&tid=G-LSB2PTLC3C&cid=277702495.1795505117&gtm=45je6bh1v9128855933za20gxf1&rcb=7&aip=1&dma=0&gcd=13l3l3l3l2l1&npa=0&frm=0&tag_exp=115616985~115938466~115938469~120213116~120385422~120469145~120469153~121246026~121246034",
+    "type": "beacon"
+  },
+  {
+    "name": "https://static03.magentapress.in/dealimages/8303/listimages/rsz_punjabi_ahm_cov_ht.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/dealimages/8300/listimages/upanishads__j_krishmamurti_coverpage.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static03.magentapress.in/dealimages/8304/listimages/rsz_punjabi_tjc_cover_ht.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static03.magentapress.in/dealimages/8302/listimages/rsz_kailasha_yatra_kannada_cover_ht.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static02.magentapress.in/dealimages/8301/listimages/high_res__bhagavad_gitacover_front.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static02.magentapress.in/dealimages/8299/listimages/rsz_1cover1_24_26.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static02.magentapress.in/dealimages/8298/listimages/rsz_1album2_cover__e2e_1.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/dealimages/8295/listimages/rsz_2memoris_mountain_gatefold_cov_ht1.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static01.magentapress.in/dealimages/8297/listimages/rsz_1album1_cover__e2e_1.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://static03.magentapress.in/dealimages/8294/listimages/yoga_nastikarigu_saha_cover_ht.jpg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/icon-slick-next.png",
+    "type": "css"
+  },
+  {
+    "name": "https://www.magentapress.in/images/left-arrow.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/images/right-arrow.svg",
+    "type": "img"
+  },
+  {
+    "name": "https://www.magentapress.in/favicon.ico",
+    "type": "other"
+  }
+]

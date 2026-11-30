@@ -1,0 +1,46 @@
+[
+  {
+    "id": "books",
+    "name": "Books",
+    "slug": "books",
+    "description": "Books by Sri M and selected authors, across languages and editions.",
+    "productCount": 72,
+    "sourceUrl": "https://www.magentapress.in/shop/books"
+  },
+  {
+    "id": "audio-cds",
+    "name": "Audio CDs",
+    "slug": "audio-cds",
+    "description": "Audio CDs",
+    "productCount": 0,
+    "sourceStatus": "Public catalogue returned zero products on 2026-11-24.",
+    "sourceUrl": "https://www.magentapress.in/shop/audio-cds"
+  },
+  {
+    "id": "dvds",
+    "name": "DVDs",
+    "slug": "dvds",
+    "description": "DVDs",
+    "productCount": 0,
+    "sourceStatus": "Public catalogue returned zero products on 2026-11-24.",
+    "sourceUrl": "https://www.magentapress.in/shop/dvds"
+  },
+  {
+    "id": "usbs",
+    "name": "USBs",
+    "slug": "usbs",
+    "description": "USBs",
+    "productCount": 0,
+    "sourceStatus": "Public catalogue returned zero products on 2026-11-24.",
+    "sourceUrl": "https://www.magentapress.in/shop/usbs"
+  },
+  {
+    "id": "digital-downloads",
+    "name": "Digital Downloads",
+    "slug": "digital-downloads",
+    "description": "Digital Downloads",
+    "productCount": 0,
+    "sourceStatus": "Public catalogue returned zero products on 2026-11-24.",
+    "sourceUrl": "https://www.magentapress.in/shop/digital-downloads"
+  }
+]

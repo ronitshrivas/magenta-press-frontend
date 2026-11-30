@@ -1,0 +1,2 @@
+"use client";
+export default function GlobalError({ reset }: { error: Error; reset: () => void }) { return <html lang="en"><body style={{ fontFamily: "system-ui", padding: "10vh 8vw", background: "#FAFAF8", color: "#141413" }}><main><p>MAGENTAPRESS</p><h1 style={{ fontSize: 40 }}>The application could not start.</h1><p>No payment or order action was completed.</p><button style={{ minHeight: 48, padding: "0 24px", marginTop: 24 }} onClick={reset}>Try again</button></main></body></html>; }

@@ -1,0 +1,17 @@
+"use client";
+
+import { useState } from "react";
+import { useStore } from "@/components/StoreProvider";
+import { useAdminOrders } from "@/hooks/useAdminOrders";
+import { canTransitionOrder, formatMoney } from "@/lib/commerce";
+import type { Order, OrderStatus } from "@/types";
+
+const statuses: OrderStatus[] = ["payment_pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
+export default function AdminOrders() {
+  const { updateOrder, notify } = useStore();
+  const { orders, setRemote, loading } = useAdminOrders();
+  const [filter, setFilter] = useState("");
+  const visible = orders.filter(order => !filter || order.status === filter);
+  const update = async (order: Order, patch: Partial<Order>) => { try { await updateOrder(order.id, patch); setRemote(current => current.map(item => item.id === order.id ? { ...item, ...patch } : item)); } catch (error) { notify(error instanceof Error ? error.message : "Order update failed", "error"); } };
+  return <section><p className="eyebrow muted">Fulfilment & payments</p><h2 className="editorial-title mt-3 text-4xl">Orders</h2><div className="mt-6 flex flex-wrap items-center justify-between gap-4"><p className="text-sm muted">{visible.length} orders in the current authorized view</p><select className="input max-w-56" value={filter} onChange={event => setFilter(event.target.value)}><option value="">All statuses</option>{statuses.map(status => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></div><div className="mt-5 overflow-x-auto border-t border-line"><table className="admin-table"><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th>Tracking</th><th>Requests</th></tr></thead><tbody>{visible.map(order => <tr key={order.id}><td><span className="font-medium">{order.id}</span><span className="block text-xs muted">{new Date(order.createdAt).toLocaleDateString("en-IN")}</span></td><td><span className="block max-w-48 truncate">{order.email}</span><span className="text-xs muted">{order.address.pincode}</span></td><td>{formatMoney(order.totalMinor)}</td><td className="capitalize">{order.paymentStatus}<span className="block text-xs muted">{order.paymentProvider}</span></td><td><select className="min-h-11 min-w-36 border border-line bg-paper px-2 text-xs" value={order.status} onChange={event => void update(order, { status: event.target.value as OrderStatus })}>{statuses.map(status => <option key={status} value={status} disabled={!canTransitionOrder(order.status, status)}>{status.replaceAll("_", " ")}</option>)}</select></td><td><input className="min-h-11 w-36 border-b border-line bg-transparent text-xs" defaultValue={order.trackingCode || ""} placeholder="Tracking code" onBlur={event => { if (event.target.value !== (order.trackingCode || "")) void update(order, { trackingCode: event.target.value }); }} /></td><td><div className="space-y-2 text-xs">{order.cancellationStatus === "requested" && <button className="block text-action" onClick={() => void update(order, { cancellationStatus: "approved", status: "cancelled" })}>Approve cancellation</button>}{order.returnStatus === "requested" && <button className="block text-action" onClick={() => void update(order, { returnStatus: "approved" })}>Approve return</button>}{!order.cancellationStatus && !order.returnStatus && <span className="muted">None</span>}</div></td></tr>)}</tbody></table>{!visible.length && !loading && <p className="border-b border-line py-12 text-center text-sm muted">No orders match this view.</p>}</div></section>;
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "assamese",
+    "name": "Assamese"
+  },
+  {
+    "id": "bengali",
+    "name": "Bengali"
+  },
+  {
+    "id": "english",
+    "name": "English"
+  },
+  {
+    "id": "german",
+    "name": "German"
+  },
+  {
+    "id": "gujarati",
+    "name": "Gujarati"
+  },
+  {
+    "id": "hindi",
+    "name": "Hindi"
+  },
+  {
+    "id": "italian",
+    "name": "Italian"
+  },
+  {
+    "id": "kannada",
+    "name": "Kannada"
+  },
+  {
+    "id": "malayalam",
+    "name": "Malayalam"
+  },
+  {
+    "id": "marathi",
+    "name": "Marathi"
+  },
+  {
+    "id": "oriya",
+    "name": "Oriya"
+  },
+  {
+    "id": "punjabi",
+    "name": "Punjabi"
+  },
+  {
+    "id": "spanish",
+    "name": "Spanish"
+  },
+  {
+    "id": "tamil",
+    "name": "Tamil"
+  },
+  {
+    "id": "telugu",
+    "name": "Telugu"
+  }
+]

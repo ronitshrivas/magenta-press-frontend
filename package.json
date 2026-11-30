@@ -1,0 +1,55 @@
+{
+  "name": "magentapress-rebuild",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "overrides": {
+    "@firebase/app": "0.14.0",
+    "@firebase/app-compat": "0.5.0",
+    "@firebase/database": "1.1.0",
+    "@firebase/database-compat": "2.1.0",
+    "@grpc/grpc-js": "1.14.7",
+    "uuid": "11.1.1"
+  },
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "seed": "tsx scripts/seed-firebase.ts",
+    "admin:role": "tsx scripts/set-admin-role.ts",
+    "test:rules": "firebase emulators:exec --only firestore,storage 'vitest run --config vitest.rules.config.ts'",
+    "emulators": "firebase emulators:start"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.8",
+    "firebase": "12.0.0",
+    "firebase-admin": "13.0.0",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.79.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "firebase-tools": "^15.37.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}

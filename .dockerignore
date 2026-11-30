@@ -1,0 +1,15 @@
+.git
+.next
+node_modules
+functions/node_modules
+functions/lib
+test-results
+playwright-report
+coverage
+*.log
+.env
+.env.local
+.env.*.local
+.secrets
+research/assets
+research/screenshots

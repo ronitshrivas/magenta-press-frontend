@@ -1,0 +1,23 @@
+# Files excluded from `gcloud run deploy --source .` uploads
+.gcloudignore
+.dockerignore
+.git
+.gitignore
+.next
+node_modules
+functions/node_modules
+functions/lib
+test-results
+playwright-report
+coverage
+*.log
+.firebase
+.firebaserc
+.env
+.env.local
+.env.*.local
+.secrets
+research/assets
+research/screenshots
+research/mobile-screenshots
+research/page-screenshots

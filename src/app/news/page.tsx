@@ -1,0 +1,4 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+export const metadata: Metadata = { title: "News", robots: { index: true, follow: true } };
+export default function NewsPage() { return <div className="narrow-shell section-space"><p className="eyebrow text-action">From the press</p><h1 className="editorial-title mt-4 text-6xl">News</h1><div className="mt-12 border-y border-line py-14"><h2 className="editorial-title text-3xl">No public news posts were available.</h2><p className="mt-4 text-sm leading-7 muted">The verified news route contained no published entries. This page is ready for CMS-managed stories, without fabricated announcements or placeholder articles.</p><Link href="/shop/books" className="button button-secondary mt-6">Explore the catalogue</Link></div></div>; }

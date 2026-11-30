@@ -1,0 +1,404 @@
+[
+  {
+    "text": "HOME",
+    "href": "https://www.magentapress.in/",
+    "ui": "home",
+    "title": "Home"
+  },
+  {
+    "text": "ABOUT US",
+    "href": "https://www.magentapress.in/page/about",
+    "ui": "corpinfo({link1:'about',type:'parent',name:'About Us',sublink:'true'})",
+    "title": "About Us"
+  },
+  {
+    "text": "ABOUT SRI M",
+    "href": "https://www.magentapress.in/page/about-sri-m",
+    "ui": "corpinfo({link1:'about-sri-m',type:'parent',name:'About Sri M',sublink:'true'})",
+    "title": "About Sri M"
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/",
+    "ui": "home",
+    "title": "Magentapress"
+  },
+  {
+    "text": "LOGIN / JOIN",
+    "href": "",
+    "ui": null,
+    "title": "LOGIN / JOIN"
+  },
+  {
+    "text": "",
+    "href": "javascript:void(0);",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "javascript:void(0);",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "0\nCART",
+    "href": "javascript:void(0);",
+    "ui": null,
+    "title": "Cart"
+  },
+  {
+    "text": "ORDERS",
+    "href": "https://www.magentapress.in/myorders",
+    "ui": "myorders",
+    "title": ""
+  },
+  {
+    "text": "SETTINGS",
+    "href": "https://www.magentapress.in/mysettings",
+    "ui": "mysettings",
+    "title": ""
+  },
+  {
+    "text": "WISHLIST",
+    "href": "https://www.magentapress.in/mywishlist",
+    "ui": "mywishlist",
+    "title": ""
+  },
+  {
+    "text": "RETURN ORDERS",
+    "href": "https://www.magentapress.in/myreturns",
+    "ui": "myreturns",
+    "title": ""
+  },
+  {
+    "text": "ADDRESS BOOK",
+    "href": "https://www.magentapress.in/addressbook",
+    "ui": "myaddressbook",
+    "title": ""
+  },
+  {
+    "text": "CANCEL ORDERS",
+    "href": "https://www.magentapress.in/mycancelledorders",
+    "ui": "mycancelledorders",
+    "title": ""
+  },
+  {
+    "text": "Books",
+    "href": "https://www.magentapress.in/shop/books",
+    "ui": "listlevel1({param1:'shop',param2:'books'})",
+    "title": "Books"
+  },
+  {
+    "text": "Audio CDs",
+    "href": "https://www.magentapress.in/shop/audio-cds",
+    "ui": "listlevel1({param1:'shop',param2:'audio-cds'})",
+    "title": "Audio CDs"
+  },
+  {
+    "text": "DVDs",
+    "href": "https://www.magentapress.in/shop/dvds",
+    "ui": "listlevel1({param1:'shop',param2:'dvds'})",
+    "title": "DVDs"
+  },
+  {
+    "text": "USBs",
+    "href": "https://www.magentapress.in/shop/usbs",
+    "ui": "listlevel1({param1:'shop',param2:'usbs'})",
+    "title": "USBs"
+  },
+  {
+    "text": "E-Books",
+    "href": "https://www.magentapress.in/page/e-books",
+    "ui": null,
+    "title": "E-Books"
+  },
+  {
+    "text": "Digital Downloads",
+    "href": "https://www.magentapress.in/shop/digital-downloads",
+    "ui": "listlevel1({param1:'shop',param2:'digital-downloads'})",
+    "title": "digital-downloads"
+  },
+  {
+    "text": "Book Stores",
+    "href": "https://www.magentapress.in/bookstores",
+    "ui": null,
+    "title": "Bookstores"
+  },
+  {
+    "text": "",
+    "href": "https://magentapress.in/upanishads-j.-krishnamurti-by-sri-m-uajk",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=345267255",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Previous",
+    "href": "https://www.magentapress.in/#HomeMainSlider",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Next",
+    "href": "https://www.magentapress.in/#HomeMainSlider",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/apprenticed-to-a-himalayan-master-punjabi-ahmp",
+    "ui": "details({param1:HomePageProducts.ProductURL})",
+    "title": "Apprenticed to a Himalayan Master - Punjabi"
+  },
+  {
+    "text": "Know more",
+    "href": "https://www.magentapress.in/apprenticed-to-a-himalayan-master-punjabi-ahmp",
+    "ui": "details({param1:HomePageProducts.ProductURL})",
+    "title": "Apprenticed to a Himalayan Master - Punjabi"
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/the-journey-continues-punjabi-tjcp",
+    "ui": "details({param1:HomePageProducts.ProductURL})",
+    "title": "The Journey Continues - Punjabi"
+  },
+  {
+    "text": "Know more",
+    "href": "https://www.magentapress.in/the-journey-continues-punjabi-tjcp",
+    "ui": "details({param1:HomePageProducts.ProductURL})",
+    "title": "The Journey Continues - Punjabi"
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/kailash-yatra-a-journey-satsangs-with-sri-m-kannada-kyjsk",
+    "ui": "details({param1: 'kailash-yatra-a-journey-satsangs-with-sri-m-kannada-kyjsk'})",
+    "title": "Kailash Yatra - A Journey & Satsangs with Sri M - Kannada"
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/the-bhagavad-gita-commentary-by-sri-m-tbgcsm",
+    "ui": "details({param1: 'the-bhagavad-gita-commentary-by-sri-m-tbgcsm'})",
+    "title": "The Bhagavad Gita - Song of The Lord - Commentary by Sri M"
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/upanishads-j.-krishnamurti-by-sri-m-uajk",
+    "ui": "details({param1: 'upanishads-j.-krishnamurti-by-sri-m-uajk'})",
+    "title": "Upanishads & J. Krishnamurti"
+  },
+  {
+    "text": "",
+    "href": "",
+    "ui": "details({param1: 'm'bracing-food-recipes-from-the-sacred-grove-kitchen-mfrtsg'})",
+    "title": "M'Bracing Food - Recipes from the Sacred Grove Kitchen"
+  },
+  {
+    "text": "",
+    "href": "",
+    "ui": "details({param1: 'm'dearing-sri-m-photo-album-2-mdsmpa2'})",
+    "title": "M'Dearing - A Photo Tribute to Sri M"
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/sri-m-photo-album-1-smpa1",
+    "ui": "details({param1: 'sri-m-photo-album-1-smpa1'})",
+    "title": "Sri M - A Photo Tribute to Sri M"
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/memoirs-of-mountains-mom",
+    "ui": "details({param1: 'memoirs-of-mountains-mom'})",
+    "title": "Memoirs of Mountains"
+  },
+  {
+    "text": "",
+    "href": "https://www.magentapress.in/yoga-also-for-the-godless-kannada-yaftgk",
+    "ui": "details({param1: 'yoga-also-for-the-godless-kannada-yaftgk'})",
+    "title": "Yoga Also For The Godless - Kannada"
+  },
+  {
+    "text": "Watch",
+    "href": "https://static01.magentapress.in/CEMedia/Free%20sampleAVC%20-%20DVD%20trailer%20Bhakti%20Yoga%20-%20Sri%20M%20app%202.mp4",
+    "ui": null,
+    "title": "Free sampleAVC - DVD trailer Bhakti Yoga - Sri M app 2.mp4"
+  },
+  {
+    "text": "Listen",
+    "href": "https://static01.magentapress.in/CEMedia/Free%20Sample%20-%20Audio%20CD%20-%20The%20Guru.mp3",
+    "ui": null,
+    "title": "Free Sample - Audio CD - The Guru.mp3"
+  },
+  {
+    "text": "Listen",
+    "href": "https://static01.magentapress.in/CEMedia/Free%20sample%20-%20audio%20trailer%20-%20Tales%20from%20the%20Bhagavatam.mp3",
+    "ui": null,
+    "title": "Free sample - audio trailer - Tales from the Bhagavatam.mp3"
+  },
+  {
+    "text": "www.satsang-foundation.org.",
+    "href": "http://satsang-foundation.org/",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "News",
+    "href": "https://www.magentapress.in/news",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Enquiry",
+    "href": "https://www.magentapress.in/enquiry",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Wholesale - Bulk Orders",
+    "href": "https://www.magentapress.in/page/wholesale-bulk-orders",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Contact Us",
+    "href": "https://www.magentapress.in/page/contact-us",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Privacy Policy",
+    "href": "https://www.magentapress.in/page/privacy-policy",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Terms & Conditions",
+    "href": "https://www.magentapress.in/page/terms-conditions",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Shipping and Delivery Policy",
+    "href": "https://www.magentapress.in/page/shipping-and-delivery-policy",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Refund & Cancellation Policy",
+    "href": "https://www.magentapress.in/page/refund-cancellation-policy",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Book Stores",
+    "href": "https://www.magentapress.in/bookstores",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "Testimonials",
+    "href": "https://www.magentapress.in/testimonials",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://www.facebook.com/magentapress.in",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://www.instagram.com/magentapresspublication",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://twitter.com/srimspeaks",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://youtube.com/c/TheSatsangFoundation",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://www.facebook.com/magentapress.in",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://www.instagram.com/magentapresspublication",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://twitter.com/srimspeaks",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "https://youtube.com/c/TheSatsangFoundation",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "info@magentapress.in",
+    "href": "mailto:info@magentapress.in",
+    "ui": null,
+    "title": "info@magentapress.in"
+  },
+  {
+    "text": "+91-6363083590, +91-9343071537",
+    "href": "tel:+91-6363083590, +91-9343071537",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "http://www.revalsys.com/",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "javascript:void(0);",
+    "ui": null,
+    "title": ""
+  },
+  {
+    "text": "",
+    "href": "javascript:void(0);",
+    "ui": null,
+    "title": ""
+  }
+]
