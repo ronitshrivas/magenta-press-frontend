@@ -25,7 +25,7 @@ export function Footer() {
         </form>
       </div>
       <div className="grid grid-cols-2 gap-8 text-sm md:col-span-7 md:grid-cols-3">
-        <div><p className="eyebrow mb-5">Explore</p><ul className="space-y-3"><li><Link href="/shop/books">Books</Link></li><li><Link href="/samples">Free samples</Link></li><li><Link href="/page/e-books">E-books</Link></li><li><Link href="/bookstores">Bookstores</Link></li><li><Link href="/page/wholesale-bulk-orders">Bulk orders</Link></li></ul></div>
+        <div><p className="eyebrow mb-5">Explore</p><ul className="space-y-3"><li><Link href="/shop/books">Books</Link></li><li><Link href="/page/e-books">E-books</Link></li><li><Link href="/bookstores">Bookstores</Link></li><li><Link href="/page/wholesale-bulk-orders">Bulk orders</Link></li></ul></div>
         <div><p className="eyebrow mb-5">The press</p><ul className="space-y-3"><li><Link href="/page/about">About us</Link></li><li><Link href="/page/about-sri-m">About Sri M</Link></li><li><Link href="/news">News</Link></li><li><Link href="/testimonials">Testimonials</Link></li><li><Link href="/enquiry">Enquiry</Link></li></ul></div>
         <div><p className="eyebrow mb-5">Help</p><ul className="space-y-3"><li><Link href="/page/contact-us">Contact</Link></li><li><Link href="/page/shipping-and-delivery-policy">Shipping & delivery</Link></li><li><Link href="/page/refund-cancellation-policy">Returns & cancellations</Link></li><li><Link href="/page/privacy-policy">Privacy</Link></li><li><Link href="/page/terms-conditions">Terms</Link></li></ul></div>
       </div>

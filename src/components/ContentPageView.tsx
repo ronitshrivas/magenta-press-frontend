@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { SriMPageView } from "@/components/SriMPageView";
-import { AboutPageView } from "@/components/AboutPageView";
+import { AboutUsPageView } from "@/components/AboutUsPageView";
 import { EbooksPageView } from "@/components/EbooksPageView";
 import { WholesalePageView } from "@/components/WholesalePageView";
 import type { ContentPage } from "@/types";
@@ -23,12 +23,12 @@ function Paragraph({ text }: { text: string }) {
   return <p>{text}</p>;
 }
 
-export function ContentPageView({ initialPage }: { initialPage: ContentPage }) {
+export function ContentPageView({ initialPage, sriMPage }: { initialPage: ContentPage; sriMPage?: ContentPage | null }) {
   const { pageOverrides } = useStore();
   const page = pageOverrides[initialPage.slug] || initialPage;
 
   if (page.slug === "about-sri-m") return <SriMPageView page={page} />;
-  if (page.slug === "about") return <AboutPageView page={page} />;
+  if (page.slug === "about") return <AboutUsPageView page={page} sriMPage={sriMPage} />;
   if (page.slug === "e-books") return <EbooksPageView page={page} />;
   if (page.slug === "wholesale-bulk-orders") return <WholesalePageView page={page} />;
 

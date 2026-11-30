@@ -12,9 +12,9 @@ export function AccountLayout({ children }: { children: React.ReactNode }) {
   if (!hydrated) return <div className="shell section-space"><div className="skeleton h-12 w-56" /><div className="skeleton mt-8 h-80" /></div>;
   if (!user) return <div className="narrow-shell section-space text-center"><h1 className="editorial-title text-5xl">Your account awaits.</h1><p className="mt-4 muted">Sign in to view orders, saved books and digital purchases.</p><Link href={`/login?next=${encodeURIComponent(pathname)}`} className="button button-primary mt-7">Sign in or register</Link></div>;
   return <div className="shell section-space pt-10">
-    <div className="border-b border-line pb-8"><p className="eyebrow muted">Your MagentaPress account</p><h1 className="editorial-title mt-4 text-5xl">Hello, {user.displayName.split(" ")[0]}.</h1></div>
+    <div className="border-b border-line pb-8"><p className="eyebrow muted">Your MagentaPress account</p><h1 className="editorial-title mt-4 text-4xl break-words md:text-5xl">Hello, {user.displayName.split(" ")[0]}.</h1></div>
     <div className="mt-8 grid gap-10 lg:grid-cols-[210px_1fr]">
-      <aside><nav className="flex gap-1 overflow-x-auto border-b border-line pb-3 lg:block lg:space-y-1 lg:border-b-0" aria-label="Account navigation">{links.map(({ href, label, icon: Icon }) => { const active = href === "/account" ? pathname === href : pathname.startsWith(href); return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 px-3 text-sm ${active ? "bg-ink text-paper" : "hover:bg-surface"}`}><Icon size={16} />{label}</Link>; })}</nav></aside>
+      <aside><nav className="flex gap-1 overflow-x-auto border-b border-line pb-3 lg:block lg:space-y-1 lg:border-b-0" aria-label="Account navigation">{links.map(({ href, label, icon: Icon }) => { const active = href === "/account" ? pathname === href : pathname.startsWith(href); return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 whitespace-nowrap px-3 text-sm ${active ? "bg-ink text-paper" : "hover:bg-surface hover:text-action"}`}><Icon size={16} />{label}</Link>; })}</nav></aside>
       <div className="min-w-0">{children}</div>
     </div>
   </div>;

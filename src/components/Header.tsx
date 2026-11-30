@@ -10,9 +10,9 @@ import { useStore } from "@/components/StoreProvider";
 
 const navigation = [
   { href: "/shop/books", label: "Books" },
-  { href: "/samples", label: "Free samples" },
-  { href: "/page/about-sri-m", label: "Sri M" },
-  { href: "/page/about", label: "The press" }
+  { href: "/testimonials", label: "Testimonials" },
+  { href: "/enquiry", label: "Enquiry" },
+  { href: "/page/about", label: "About Us" }
 ];
 
 export function Header() {
@@ -97,7 +97,7 @@ export function Header() {
         <motion.aside role="dialog" aria-modal="true" aria-label="Navigation" className="drawer-panel p-6" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ duration: .2, ease: "easeOut" }}>
           <div className="flex items-center justify-between"><Image src="/assets/logos/magentapress-logo.png" alt="MagentaPress" width={48} height={48} /><button className="icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X /></button></div>
           <nav className="mt-12 divide-y divide-line" aria-label="Mobile navigation">
-            {[{ href: "/", label: "Home" }, ...navigation, { href: "/page/e-books", label: "E-books" }, { href: "/bookstores", label: "Bookstores" }, { href: user ? "/account" : "/login", label: user ? "Your account" : "Login / Join" }].map(item => <Link key={item.href} href={item.href} className="flex min-h-16 items-center justify-between font-editorial text-3xl">{item.label}<ArrowRight size={18} /></Link>)}
+            {[{ href: "/", label: "Home" }, ...navigation, { href: user ? "/account" : "/login", label: user ? "Your account" : "Login / Join" }].map(item => <Link key={item.href} href={item.href} className="flex min-h-16 items-center justify-between font-editorial text-3xl">{item.label}<ArrowRight size={18} /></Link>)}
           </nav>
           <p className="absolute bottom-8 left-6 right-6 text-sm muted">Thoughtfully published. Carefully produced.</p>
         </motion.aside>
