@@ -16,7 +16,7 @@ const SLOTS: Record<number, { x: string; z: number; rotateY: number; scale: numb
   2: { x: "135%", z: -340, rotateY: -42, scale: 0.62, opacity: 0.25, zIndex: 10 },
 };
 const HIDDEN_SLOT = { x: "0%", z: -420, rotateY: 0, scale: 0.5, opacity: 0, zIndex: 0 };
-const AUTOPLAY_MS = 4200;
+const AUTOPLAY_MS = 1800;
 
 function wrapOffset(raw: number, count: number) {
   let offset = ((raw % count) + count) % count;
@@ -93,7 +93,7 @@ export function HeroBookCarousel({ products }: { products: ProductSummary[] }) {
           initial={reduceMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
-          transition={{ duration: 0.25 }}
+          transition={{ duration: 0.15 }}
           className="editorial-title mx-auto max-w-md text-2xl sm:text-3xl"
         >
           <Link href={`/${products[active].slug}`} className="hover:text-action">{products[active].title}</Link>
