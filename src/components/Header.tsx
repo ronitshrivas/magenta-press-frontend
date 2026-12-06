@@ -78,7 +78,7 @@ export function Header() {
     <AnimatePresence>
       {searchOpen && <>
         <motion.button aria-label="Close search" className="drawer-backdrop" onClick={() => setSearchOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-        <motion.div role="dialog" aria-modal="true" aria-label="Search catalogue" className="fixed left-1/2 top-4 z-50 max-h-[90dvh] w-[min(760px,calc(100vw-24px))] -translate-x-1/2 overflow-auto border border-line bg-paper p-5 md:top-12 md:p-8" initial={{ opacity: 0, scale: .98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .98 }} transition={{ duration: .18 }}>
+        <motion.div role="dialog" aria-modal="true" aria-label="Search catalogue" className="fixed inset-x-0 top-4 z-50 mx-auto max-h-[90dvh] w-[min(760px,calc(100vw-24px))] overflow-auto border border-line bg-paper p-5 md:top-12 md:p-8" initial={{ opacity: 0, scale: .98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .98 }} transition={{ duration: .18 }}>
           <div className="mb-6 flex items-center justify-between"><p className="eyebrow">Search the collection</p><button className="icon-button" onClick={() => setSearchOpen(false)} aria-label="Close search"><X size={20} /></button></div>
           <form onSubmit={event => { event.preventDefault(); runSearch(); }} className="flex items-center border-b border-ink">
             <label htmlFor="global-search" className="sr-only">Search title, author, language or code</label>

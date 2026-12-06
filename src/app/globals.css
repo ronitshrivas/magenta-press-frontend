@@ -36,6 +36,7 @@
   --font-editorial: var(--font-newsreader);
 }
 
+@layer base {
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: var(--color-background); }
 body {
@@ -56,6 +57,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 ::selection { background: var(--color-accent); color: var(--primitive-paper); }
 :focus-visible { outline: 2px solid var(--color-action); outline-offset: 4px; }
 img { max-width: 100%; }
+}
 
 @layer components {
 .shell { width: min(100% - 40px, 1400px); margin-inline: auto; }
@@ -164,11 +166,11 @@ select.input { appearance: auto; }
 .price { font-variant-numeric: tabular-nums; font-weight: 500; }
 
 .page-enter { animation: page-in 200ms ease-out both; }
-@keyframes page-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
 
 .drawer-backdrop { position: fixed; inset: 0; z-index: 40; background: oklch(18% 0.004 80 / .4); }
 .drawer-panel { position: fixed; z-index: 50; top: 0; right: 0; height: 100dvh; width: min(92vw, 480px); background: var(--color-background); border-left: 1px solid var(--color-border); }
-.modal-panel { position: fixed; z-index: 50; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(92vw, 720px); max-height: 90dvh; overflow: auto; background: var(--color-background); border: 1px solid var(--color-border); }
+.modal-panel { position: fixed; z-index: 50; inset: 50% auto auto 50%; translate: -50% -50%; width: min(92vw, 720px); max-height: 90dvh; overflow: auto; background: var(--color-background); border: 1px solid var(--color-border); }
 
 .admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .admin-table th { text-align: left; color: var(--color-muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 500; }

@@ -71,7 +71,7 @@ Useful preview routes:
 
 - `/` — CMS-driven editorial homepage
 - `/shop/books` — search, filter, sort, and pagination
-- `/samples` — verified public audio/video samples
+- `/page/about` — combined About Us page (the press and Sri M)
 - `/login` and `/register` — local preview account flows
 - `/cart` and `/checkout` — preview order workflow
 - `/account` — orders, wishlist, addresses, settings, and digital library
@@ -154,25 +154,45 @@ SEED_PRODUCTION=I_UNDERSTAND_PRODUCTION_SEED npm run seed
 
 That override is a safeguard, not authorization. Review and back up the target project before any intentional migration.
 
-### Assign an administrator
+### Assign an administrator — step by step
 
-First create the user through the normal registration flow, then run:
+The admin script is `scripts/set-admin-role.ts`, exposed as `npm run admin:role`. It sets a Firebase Auth custom claim and writes display metadata to the `adminUsers` collection. The custom claim is authoritative.
+
+**Step 1 — Create the user.** Register the account through the normal site flow (`/register`) so the email exists in Firebase Authentication.
+
+**Step 2 — Give the script server credentials.** Either use Application Default Credentials:
 
 ```bash
-npm run admin:role -- user@example.com admin
+gcloud auth application-default login
 ```
 
-Available roles:
+or export a service account (server shell only — never commit it):
 
-- `super_admin`
-- `admin`
-- `product_manager`
-- `order_manager`
-- `content_manager`
+```bash
+export FIREBASE_PROJECT_ID=your-project-id
+export FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your-project-id.iam.gserviceaccount.com
+export FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+```
 
-The script sets a Firebase Auth custom claim and writes display metadata to `adminUsers`. The custom claim—not the metadata document or browser state—is authoritative. Existing users must refresh their ID token or sign in again.
+**Step 3 — Assign the role.**
 
-Production role changes additionally require `ALLOW_PRODUCTION_ROLE_CHANGE=yes`. Use that override only for an owner-approved role change.
+Against the local emulator (emulators must be running):
+
+```bash
+export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+export FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+npm run admin:role -- user@example.com super_admin
+```
+
+Against the production project (requires the explicit override):
+
+```bash
+ALLOW_PRODUCTION_ROLE_CHANGE=yes npm run admin:role -- user@example.com super_admin
+```
+
+Available roles: `super_admin`, `admin`, `product_manager`, `order_manager`, `content_manager`.
+
+**Step 4 — Refresh the session.** The user must sign out and sign in again (or refresh their ID token) so the new claim takes effect, then open `/admin`.
 
 ## Payments and inventory
 
@@ -212,7 +232,7 @@ Purchased files belong under `private-purchases/` and must be uploaded through a
 
 A successful request to create a download verifies the signed-in user, order ownership, successful payment, digital-item membership, and an approved private path. It returns a same-origin, 60-second, single-use ticket URL. The server consumes the ticket transactionally and streams the file with private no-store headers. Ticket documents and their Storage paths are not client-readable.
 
-The public samples under `/samples` are separate from purchased files. No private purchased content is bundled in this repository.
+No private purchased content is bundled in this repository.
 
 ## App Check and messaging
 
@@ -244,6 +264,80 @@ PLAYWRIGHT_BASE_URL=http://localhost:3000 npm run test:e2e
 ```
 
 See `TESTING_REPORT.md` for the actual verification results and remaining integration limitations.
+
+## Deploy — step by step
+
+Run these only against the owner-approved production project.
+
+### Step 1 — Select the Firebase project (once)
+
+```bash
+firebase login
+firebase use your-project-id
+```
+
+Confirm Email/Password auth, Firestore, and Storage are enabled (Cloud Functions run in `asia-south1`).
+
+### Step 2 — Configure production environment variables
+
+Copy `.env.example` to `.env.production` and set:
+
+```dotenv
+NEXT_PUBLIC_DATA_MODE=firebase
+NEXT_PUBLIC_SITE_URL=https://your-domain
+NEXT_PUBLIC_FIREBASE_API_KEY=...
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
+NEXT_PUBLIC_FIREBASE_APP_ID=...
+```
+
+Remove every `*_EMULATOR_HOST` variable. Server-only values (`FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_STORAGE_BUCKET`, Razorpay secrets) are set on the hosting environment in step 5 — never in `NEXT_PUBLIC_*` variables and never committed.
+
+### Step 3 — Seed the catalogue (once)
+
+With server credentials exported (see "Assign an administrator", step 2):
+
+```bash
+SEED_PRODUCTION=I_UNDERSTAND_PRODUCTION_SEED npm run seed
+```
+
+### Step 4 — Deploy Firestore/Storage rules, indexes, and Cloud Functions
+
+```bash
+npm ci --prefix functions
+npm run build --prefix functions
+firebase deploy --only firestore,storage,functions
+```
+
+### Step 5 — Deploy the Next.js app
+
+**Option A — Cloud Run** (matches the included `Dockerfile`):
+
+```bash
+gcloud builds submit --tag asia-south1-docker.pkg.dev/YOUR_PROJECT/magentapress/app
+gcloud run deploy magentapress \
+  --image asia-south1-docker.pkg.dev/YOUR_PROJECT/magentapress/app \
+  --region asia-south1 --platform managed --allow-unauthenticated
+```
+
+Then set the environment variables from step 2 on the Cloud Run service (`gcloud run services update magentapress --set-env-vars ...` or the console), using Secret Manager for private keys.
+
+**Option B — Firebase App Hosting** (region preconfigured in `firebase.json`):
+
+```bash
+firebase apphosting:backends:create --region asia-south1
+```
+
+Connect the Git repository when prompted; every push to the live branch then builds and deploys automatically. Set the same environment variables in the App Hosting backend settings.
+
+### Step 6 — Verify
+
+1. Open the site, sign in with the admin account, and confirm `/admin` loads.
+2. Place a Razorpay **test-mode** order and confirm the webhook moves it to paid.
+3. Check `https://your-domain/sitemap.xml` and `/robots.txt`.
+4. Create at least one admin (see "Assign an administrator") before announcing the site.
 
 ## Security rules and deployment preparation
 
