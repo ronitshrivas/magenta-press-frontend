@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Newsreader, Roboto } from "next/font/google";
+import { Newsreader, Inter } from "next/font/google";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Toasts } from "@/components/Toasts";
@@ -11,7 +11,7 @@ import { defaultCms } from "@/lib/defaults";
 import "./globals.css";
 
 const newsreader = Newsreader({ subsets: ["latin"], variable: "--font-newsreader", display: "swap" });
-const roboto = Roboto({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-roboto", display: "swap" });
+const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-inter", display: "swap" });
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const metadata: Metadata = {
@@ -31,7 +31,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     "@context": "https://schema.org", "@type": "Organization", name: "MagentaPress",
     url: siteUrl, logo: `${siteUrl}/assets/logos/magentapress-logo.png`, email: "info@magentapress.in"
   };
-  return <html lang="en" className={`${newsreader.variable} ${roboto.variable}`}>
+  return <html lang="en" className={`${newsreader.variable} ${inter.variable}`}>
     <body>
       <ClientRuntime>
         <StoreProvider initialProducts={products} initialCategories={categories} initialCms={defaultCms}>
