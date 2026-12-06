@@ -24,6 +24,7 @@ type BookRig = {
   leftPage: THREE.MeshBasicMaterial;
   rightPage: THREE.MeshBasicMaterial;
   openAmount: number;
+  flipSpin: number;
 };
 
 export default function LivingBookScene(props: LivingBookSceneProps) {
@@ -45,7 +46,7 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
@@ -88,7 +89,11 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
       );
       root.add(pageBlock);
 
-      const back = new THREE.Mesh(new THREE.BoxGeometry(BOOK_WIDTH, BOOK_HEIGHT, 0.045), backMaterial);
+      const backCoverMaterial = new THREE.MeshBasicMaterial({ color: cloth, toneMapped: false });
+      const back = new THREE.Mesh(
+        new THREE.BoxGeometry(BOOK_WIDTH, BOOK_HEIGHT, 0.045),
+        [backMaterial, backMaterial, backMaterial, backMaterial, backMaterial, backCoverMaterial]
+      );
       back.position.z = -BOOK_DEPTH / 2 - 0.027;
       root.add(back);
 
@@ -124,15 +129,27 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
 
       loader.load(product.image, texture => {
         if (disposed) { texture.dispose(); return; }
+        const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        texture.anisotropy = maxAniso;
         coverMaterial.map = texture;
         coverMaterial.color.set(0xffffff);
         coverMaterial.needsUpdate = true;
+        // Mirror the same cover art onto the back panel, flipped horizontally so it reads correctly from behind.
+        const backTexture = texture.clone();
+        backTexture.colorSpace = THREE.SRGBColorSpace;
+        backTexture.anisotropy = maxAniso;
+        backTexture.wrapS = THREE.RepeatWrapping;
+        backTexture.repeat.x = -1;
+        backTexture.offset.x = 1;
+        backTexture.needsUpdate = true;
+        backCoverMaterial.map = backTexture;
+        backCoverMaterial.color.set(0xffffff);
+        backCoverMaterial.needsUpdate = true;
       }, undefined, () => {
         // The cloth-colored cover remains as a usable fallback if an image fails.
       });
-      return { root, hinge, coverMaterial, leftPage, rightPage, openAmount: 0 };
+      return { root, hinge, coverMaterial, leftPage, rightPage, openAmount: 0, flipSpin: 0 };
     });
     rigsRef.current = rigs;
 
@@ -219,6 +236,7 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
     let frame: number | null = null;
     let previousTime = performance.now();
     let previousActive = latest.current.active;
+    let hasRendered = false;
     const tick = (time: number) => {
       frame = null;
       if (disposed || !visible || document.hidden) return;
@@ -228,46 +246,85 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
       if (state.active !== previousActive) {
         previousActive = state.active;
         dragRotation = 0;
+        const incoming = rigs[state.active];
+        if (incoming && !state.reducedMotion) {
+          // Queue one full 360 turn that the tick loop eases back to rest.
+          incoming.flipSpin = Math.PI * 2;
+        }
       }
       const positionEase = state.reducedMotion ? 1 : 1 - Math.exp(-delta * 7);
       const openEase = state.reducedMotion ? 1 : 1 - Math.exp(-delta * 7.5);
-      rigs.forEach((rig, index) => {
+      const flipEase = state.reducedMotion ? 1 : 1 - Math.exp(-delta * 4.2);
+      const canFloat = state.playing && !state.reducedMotion && !state.opened;
+      const count = state.products.length;
+      const half = count / 2;
+      // Track whether anything moved enough to be worth a redraw this frame.
+      let moved = false;
+      for (let index = 0; index < rigs.length; index++) {
+        const rig = rigs[index];
         let offset = index - state.active;
-        if (offset > state.products.length / 2) offset -= state.products.length;
-        if (offset < -state.products.length / 2) offset += state.products.length;
+        if (offset > half) offset -= count;
+        if (offset < -half) offset += count;
         const distance = Math.abs(offset);
         const isActive = offset === 0;
         const isOpen = isActive && state.opened;
-        let targetX = offset * BOOK_WIDTH * 0.65 * sizeMultiplier;
+        let targetX = offset * BOOK_WIDTH * 1.08 * sizeMultiplier;
         let targetY = -distance * 0.12 * sizeMultiplier;
-        let targetZ = -distance * 0.08;
-        let targetScale = Math.max(0.52, 1 - distance * 0.16) * sizeMultiplier;
+        let targetZ = -distance * 0.9;
+        let targetScale = Math.max(0.5, 1 - distance * 0.2) * sizeMultiplier;
         if (isActive) {
           const swingPullback = Math.sin(rig.openAmount * Math.PI) * (mobile ? 1.1 : 2.7);
           targetX = isOpen ? BOOK_WIDTH * 0.46 * sizeMultiplier : 0;
           targetY = isOpen ? -0.08 * sizeMultiplier : (state.phase === 1 ? 0.09 * sizeMultiplier : 0);
-          targetZ = (isOpen ? 0.65 : 0.38) - swingPullback;
+          targetZ = (isOpen ? 0.9 : 0.6) - swingPullback;
           targetScale = (isOpen ? (mobile ? 0.85 : 1) : (state.phase === 3 ? 0.92 : 1.09)) * sizeMultiplier;
         }
         rig.root.visible = !state.opened || isActive;
         const floatPhase = time * 0.00115 + index * 0.65;
-        const canFloat = state.playing && !state.reducedMotion && !state.opened;
         const floatY = canFloat ? Math.sin(floatPhase) * (isActive ? (mobile ? 0.22 : 0.14) : (mobile ? 0.12 : 0.075)) * sizeMultiplier : 0;
         const floatRotation = canFloat ? Math.sin(floatPhase) * (isActive ? (mobile ? 0.21 : 0.165) : 0.065) : 0;
-        rig.root.position.x = THREE.MathUtils.lerp(rig.root.position.x, targetX, positionEase);
-        rig.root.position.y = THREE.MathUtils.lerp(rig.root.position.y, targetY + floatY, positionEase);
-        rig.root.position.z = THREE.MathUtils.lerp(rig.root.position.z, targetZ, positionEase);
-        const scale = THREE.MathUtils.lerp(rig.root.scale.x, targetScale, positionEase);
+
+        const prevX = rig.root.position.x;
+        const prevY = rig.root.position.y;
+        const prevZ = rig.root.position.z;
+        const prevScale = rig.root.scale.x;
+        const prevRotY = rig.root.rotation.y;
+        const prevOpen = rig.openAmount;
+
+        rig.root.position.x = THREE.MathUtils.lerp(prevX, targetX, positionEase);
+        rig.root.position.y = THREE.MathUtils.lerp(prevY, targetY + floatY, positionEase);
+        rig.root.position.z = THREE.MathUtils.lerp(prevZ, targetZ, positionEase);
+        const scale = THREE.MathUtils.lerp(prevScale, targetScale, positionEase);
         rig.root.scale.setScalar(scale);
+        // Ease any queued 360 flip back to rest; only the active, closed book spins.
+        if (isActive && !isOpen && rig.flipSpin !== 0) {
+          rig.flipSpin = THREE.MathUtils.lerp(rig.flipSpin, 0, flipEase);
+          if (Math.abs(rig.flipSpin) < 0.002) rig.flipSpin = 0;
+        } else if (!isActive || isOpen) {
+          rig.flipSpin = 0;
+        }
         const baseRotation = isActive ? (isOpen ? 0.06 : (canFloat ? 0.04 : -0.28)) : -offset * 0.19;
-        const targetRotation = baseRotation + floatRotation + (isActive ? dragRotation : 0);
-        rig.root.rotation.y = THREE.MathUtils.lerp(rig.root.rotation.y, targetRotation, positionEase);
+        const targetRotation = baseRotation + floatRotation + (isActive ? dragRotation : 0) + rig.flipSpin;
+        rig.root.rotation.y = THREE.MathUtils.lerp(prevRotY, targetRotation, positionEase);
         rig.root.rotation.x = THREE.MathUtils.lerp(rig.root.rotation.x, isOpen ? -0.04 : -0.07, positionEase);
         rig.root.rotation.z = THREE.MathUtils.lerp(rig.root.rotation.z, canFloat ? Math.sin(floatPhase) * (isActive ? 0.013 : 0.007) : 0, positionEase);
-        rig.openAmount = THREE.MathUtils.lerp(rig.openAmount, isOpen ? 1 : 0, openEase);
+        rig.openAmount = THREE.MathUtils.lerp(prevOpen, isOpen ? 1 : 0, openEase);
         rig.hinge.rotation.y = -Math.PI * 0.955 * rig.openAmount;
-      });
-      renderer.render(scene, camera);
+
+        if (!moved && (
+          Math.abs(rig.root.position.x - prevX) > 1e-4 ||
+          Math.abs(rig.root.position.y - prevY) > 1e-4 ||
+          Math.abs(rig.root.position.z - prevZ) > 1e-4 ||
+          Math.abs(rig.root.scale.x - prevScale) > 1e-4 ||
+          Math.abs(rig.root.rotation.y - prevRotY) > 1e-4 ||
+          Math.abs(rig.openAmount - prevOpen) > 1e-4
+        )) moved = true;
+      }
+      // Float animation keeps the scene alive while playing; otherwise render only on change.
+      if (moved || canFloat || pointerDown || !hasRendered) {
+        renderer.render(scene, camera);
+        hasRendered = true;
+      }
       frame = requestAnimationFrame(tick);
     };
     const syncPlayback = () => {
