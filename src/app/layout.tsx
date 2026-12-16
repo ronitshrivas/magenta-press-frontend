@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, JetBrains_Mono, Newsreader, Plus_Jakarta_Sans, Roboto } from "next/font/google";
+import { DM_Sans, Inter, JetBrains_Mono, Newsreader, Plus_Jakarta_Sans, Roboto } from "next/font/google";
 import { SiteChrome } from "@/components/SiteChrome";
 import { Toasts } from "@/components/Toasts";
 import { StoreProvider } from "@/components/StoreProvider";
@@ -13,6 +13,7 @@ const roboto = Roboto({ subsets: ["latin"], weight: ["400", "500", "700"], varia
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans", display: "swap" });
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-inter", display: "swap" });
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const metadata: Metadata = {
@@ -32,7 +33,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     "@context": "https://schema.org", "@type": "Organization", name: "MagentaPress",
     url: siteUrl, logo: `${siteUrl}/assets/logos/magentapress-logo.png`, email: "info@magentapress.in"
   };
-  return <html lang="en" className={`${newsreader.variable} ${roboto.variable} ${jakarta.variable} ${dmSans.variable} ${jetbrains.variable}`}>
+  return <html lang="en" className={`${newsreader.variable} ${roboto.variable} ${jakarta.variable} ${dmSans.variable} ${jetbrains.variable} ${inter.variable}`}>
     <body>
       <ClientRuntime>
         <StoreProvider initialProducts={products} initialCategories={categories} initialCms={cms}>
