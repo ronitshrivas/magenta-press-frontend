@@ -1,60 +1,100 @@
 import "server-only";
+
 import rawProducts from "../../../research/data/products.json";
 import rawCategories from "../../../research/data/categories.json";
 import rawPages from "../../../research/data/pages.json";
-import type { Category, ContentPage, Product } from "@/types";
+import type { Category, CmsSettings, ContentPage, PagedResult, Product, ProductSummary } from "@/types";
 import { toSummary } from "@/lib/commerce";
-import { getFirebaseAdmin } from "@/lib/firebase/admin";
+import { backendPublicFetch } from "@/lib/server/backend";
+import { defaultCms } from "@/lib/defaults";
 
-const products = rawProducts as unknown as Product[];
-const categories = rawCategories as unknown as Category[];
-const pages = rawPages as unknown as ContentPage[];
-const firebaseMode = () => process.env.NEXT_PUBLIC_DATA_MODE === "firebase";
+// Bundled snapshots keep the storefront renderable if the API is unreachable; the
+// .NET backend is the source of truth whenever it responds.
+const fallbackProducts = rawProducts as unknown as Product[];
+const fallbackCategories = rawCategories as unknown as Category[];
+const fallbackPages = rawPages as unknown as ContentPage[];
 
-function serialize(value: unknown): unknown {
-  if (!value || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(serialize);
-  if ("_seconds" in value && "_nanoseconds" in value) {
-    return new Date((value as { _seconds: number })._seconds * 1000).toISOString();
+function warn(scope: string, error: unknown) {
+  console.warn(`[catalogue] ${scope}: falling back to bundled data (${error instanceof Error ? error.message : "unavailable"})`);
+}
+
+async function fetchAllSummaries(): Promise<ProductSummary[]> {
+  const collected: ProductSummary[] = [];
+  let page = 1;
+  for (;;) {
+    const result = await backendPublicFetch<PagedResult<ProductSummary>>(`books?page=${page}&pageSize=100`);
+    collected.push(...result.items);
+    if (!result.hasNext) return collected;
+    page += 1;
   }
-  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, serialize(entry)]));
 }
 
 export async function getProducts(): Promise<Product[]> {
-  if (!firebaseMode()) return products;
-  const { db } = getFirebaseAdmin();
-  const snapshot = await db.collection("products").where("status", "==", "published").get();
-  return snapshot.docs.map(doc => serialize({ id: doc.id, ...doc.data() }) as Product);
+  // The public API exposes full records per slug; the list endpoint serves summaries.
+  // Bundled data carries the complete records for build-time generation and fallback.
+  return fallbackProducts.filter(product => product.status !== "deleted");
 }
 
-export async function getProductSummaries() {
-  return (await getProducts()).map(toSummary);
+export async function getProductSummaries(): Promise<ProductSummary[]> {
+  try {
+    return await fetchAllSummaries();
+  } catch (error) {
+    warn("summaries", error);
+    return (await getProducts()).map(toSummary);
+  }
 }
 
-export async function getProduct(slug: string) {
-  if (!firebaseMode()) return products.find(product => product.slug === slug) || null;
-  const { db } = getFirebaseAdmin();
-  const snapshot = await db.collection("products").where("slug", "==", slug).where("status", "==", "published").limit(1).get();
-  return snapshot.empty ? null : (serialize({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() }) as Product);
+export async function getProduct(slug: string): Promise<Product | null> {
+  try {
+    return await backendPublicFetch<Product>(`books/${encodeURIComponent(slug)}`);
+  } catch (error) {
+    warn(`product ${slug}`, error);
+    return fallbackProducts.find(product => product.slug === slug && product.status === "published") || null;
+  }
 }
 
 export async function getCategories(): Promise<Category[]> {
-  if (!firebaseMode()) return categories;
-  const { db } = getFirebaseAdmin();
-  const snapshot = await db.collection("categories").get();
-  const orderOf = (category: Category) => typeof (category as Category & { order?: number }).order === "number" ? (category as Category & { order?: number }).order! : 999;
-  return snapshot.docs
-    .map(doc => serialize({ id: doc.id, ...doc.data() }) as Category)
-    .sort((a, b) => orderOf(a) - orderOf(b) || a.name.localeCompare(b.name));
+  try {
+    return await backendPublicFetch<Category[]>("categories");
+  } catch (error) {
+    warn("categories", error);
+    return fallbackCategories;
+  }
 }
 
 export async function getPages(): Promise<ContentPage[]> {
-  if (!firebaseMode()) return pages;
-  const { db } = getFirebaseAdmin();
-  const snapshot = await db.collection("pages").where("status", "==", "published").get();
-  return snapshot.docs.map(doc => serialize({ slug: doc.id, ...doc.data() }) as ContentPage);
+  const overrides = new Map<string, ContentPage>();
+  try {
+    for (const page of await backendPublicFetch<ContentPage[]>("content/pages")) overrides.set(page.slug, page);
+  } catch (error) {
+    warn("pages", error);
+  }
+  // Backend wins where it has a page; bundled content fills the rest (the API does
+  // not seed pages until an admin saves them).
+  return fallbackPages.map(page => overrides.get(page.slug) || page)
+    .concat([...overrides.values()].filter(page => !fallbackPages.some(item => item.slug === page.slug)));
 }
 
-export async function getPage(slug: string) {
-  return (await getPages()).find(page => page.slug === slug) || null;
+export async function getPage(slug: string): Promise<ContentPage | null> {
+  try {
+    return await backendPublicFetch<ContentPage>(`content/pages/${encodeURIComponent(slug)}`);
+  } catch {
+    return fallbackPages.find(page => page.slug === slug) || null;
+  }
+}
+
+export async function getCms(): Promise<CmsSettings> {
+  try {
+    const cms = await backendPublicFetch<CmsSettings & { id?: number }>("content/home");
+    return {
+      announcement: cms.announcement ?? defaultCms.announcement,
+      heroEyebrow: cms.heroEyebrow ?? defaultCms.heroEyebrow,
+      heroTitle: cms.heroTitle ?? defaultCms.heroTitle,
+      heroBody: cms.heroBody ?? defaultCms.heroBody,
+      featuredProductIds: cms.featuredProductIds ?? []
+    };
+  } catch (error) {
+    warn("cms", error);
+    return defaultCms;
+  }
 }

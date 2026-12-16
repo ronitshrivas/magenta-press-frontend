@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpen, Feather, Play, Printer } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { imageUrl } from "@/lib/image-url";
 import type { ContentPage } from "@/types";
 
 const values = [
@@ -44,16 +45,16 @@ export function AboutUsPageView({ page, sriMPage }: { page: ContentPage; sriMPag
       <div className="shell grid items-center gap-12 py-12 lg:grid-cols-12 lg:py-16">
         <div className="relative hidden h-[460px] lg:col-span-5 lg:block" aria-hidden="true">
           {collage[0] && <div className="absolute left-0 top-4 w-[46%] rotate-[-4deg] border border-line bg-paper p-3 shadow-[14px_18px_36px_oklch(18%_0.004_80/.18)]">
-            <div className="relative aspect-[3/4] bg-surface"><Image src={collage[0].image} alt="" fill sizes="20vw" className="object-contain" /></div>
+            <div className="relative aspect-[3/4] bg-surface"><Image src={imageUrl(collage[0].image)} alt="" fill sizes="20vw" className="object-contain" /></div>
           </div>}
           {collage[1] && <div className="absolute right-0 top-0 w-[44%] rotate-[3deg] border border-line bg-paper p-3 shadow-[14px_18px_36px_oklch(18%_0.004_80/.18)]">
-            <div className="relative aspect-[3/4] bg-surface"><Image src={collage[1].image} alt="" fill sizes="20vw" className="object-contain" /></div>
+            <div className="relative aspect-[3/4] bg-surface"><Image src={imageUrl(collage[1].image)} alt="" fill sizes="20vw" className="object-contain" /></div>
           </div>}
           {collage[2] && <div className="absolute bottom-0 left-[8%] w-[44%] rotate-[2deg] border border-line bg-paper p-3 shadow-[14px_18px_36px_oklch(18%_0.004_80/.18)]">
-            <div className="relative aspect-[3/4] bg-surface"><Image src={collage[2].image} alt="" fill sizes="20vw" className="object-contain" /></div>
+            <div className="relative aspect-[3/4] bg-surface"><Image src={imageUrl(collage[2].image)} alt="" fill sizes="20vw" className="object-contain" /></div>
           </div>}
           {collage[3] && <div className="absolute bottom-8 right-[4%] w-[42%] rotate-[-3deg] border border-line bg-paper p-3 shadow-[14px_18px_36px_oklch(18%_0.004_80/.18)]">
-            <div className="relative aspect-[3/4] bg-surface"><Image src={collage[3].image} alt="" fill sizes="20vw" className="object-contain" /></div>
+            <div className="relative aspect-[3/4] bg-surface"><Image src={imageUrl(collage[3].image)} alt="" fill sizes="20vw" className="object-contain" /></div>
           </div>}
         </div>
         <div className="lg:col-span-7">

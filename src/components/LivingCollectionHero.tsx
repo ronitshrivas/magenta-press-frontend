@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, BookOpen, ShoppingBag, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { formatMoney } from "@/lib/commerce";
+import { imageUrl } from "@/lib/image-url";
 import type { CmsSettings, ProductSummary } from "@/types";
 
 const LivingBookScene = dynamic(() => import("@/components/LivingBookScene"), { ssr: false });
@@ -21,7 +22,8 @@ export function LivingCollectionHero({ products, cms }: { products: ProductSumma
   const [active, setActive] = useState(0);
   const [phase, setPhase] = useState<Phase>(0);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [sceneState, setSceneState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [slowConnection, setSlowConnection] = useState(false);
+  const [sceneState, setSceneState] = useState<"ready" | "unavailable">("ready");
   const book = products[active];
   const previous = products[(active - 1 + products.length) % products.length];
   const next = products[(active + 1) % products.length];
@@ -39,7 +41,19 @@ export function LivingCollectionHero({ products, cms }: { products: ProductSumma
   }, []);
 
   useEffect(() => {
-    if (reducedMotion || products.length < 2) return;
+    type ConnectionInfo = EventTarget & { saveData?: boolean; effectiveType?: string; downlink?: number; rtt?: number };
+    const connection = (navigator as Navigator & { connection?: ConnectionInfo }).connection;
+    const update = () => setSlowConnection(Boolean(connection && (
+      connection.saveData || connection.effectiveType === "slow-2g" || connection.effectiveType === "2g" ||
+      (connection.downlink !== undefined && connection.downlink < 1.2) || (connection.rtt !== undefined && connection.rtt > 500)
+    )));
+    update();
+    connection?.addEventListener("change", update);
+    return () => connection?.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion || slowConnection || products.length < 2) return;
     const timer = window.setTimeout(() => {
       if (phase === 3) {
         setActive(index => (index + 1) % products.length);
@@ -47,7 +61,7 @@ export function LivingCollectionHero({ products, cms }: { products: ProductSumma
       } else setPhase(3);
     }, phase === 3 ? SWAP_DELAY : CYCLE_DELAY);
     return () => window.clearTimeout(timer);
-  }, [phase, products.length, reducedMotion]);
+  }, [phase, products.length, reducedMotion, slowConnection]);
 
   const select = (index: number) => {
     if (index === active) setPhase(value => value === 2 ? 1 : 2);
@@ -112,14 +126,15 @@ export function LivingCollectionHero({ products, cms }: { products: ProductSumma
         >
           <div className="living-stage-number" aria-hidden="true">{String(active + 1).padStart(2, "0")}</div>
           <div className="living-floor-shadow" aria-hidden="true" />
-          <div className={`living-fallback${sceneState === "ready" ? " is-hidden" : ""}`} aria-hidden="true">
-            {products.length > 1 && <div className="living-fallback-book living-fallback-left"><Image src={previous.image} alt="" fill sizes="180px" /></div>}
-            <div className="living-fallback-book living-fallback-active"><Image src={book.image} alt="" fill priority={active === 0} sizes="(max-width: 768px) 48vw, 280px" /></div>
-            {products.length > 1 && <div className="living-fallback-book living-fallback-right"><Image src={next.image} alt="" fill sizes="180px" /></div>}
-          </div>
+          {sceneState === "unavailable" && <div className="living-fallback" aria-hidden="true">
+            {products.length > 1 && <div className="living-fallback-book living-fallback-left"><Image src={imageUrl(previous.image)} alt="" fill sizes="180px" loading="lazy" unoptimized={previous.image.startsWith("/uploads/")} /></div>}
+            <div className="living-fallback-book living-fallback-active"><Image src={imageUrl(book.image)} alt="" fill priority={active === 0} unoptimized={book.image.startsWith("/uploads/")} sizes="(max-width: 768px) 48vw, 280px" /></div>
+            {products.length > 1 && <div className="living-fallback-book living-fallback-right"><Image src={imageUrl(next.image)} alt="" fill sizes="180px" loading="lazy" unoptimized={next.image.startsWith("/uploads/")} /></div>}
+          </div>}
           {sceneState !== "unavailable" && <LivingBookScene
             products={products}
             active={active}
+            slowConnection={slowConnection}
             phase={phase}
             opened={opened}
             playing={!reducedMotion}
@@ -148,7 +163,7 @@ export function LivingCollectionHero({ products, cms }: { products: ProductSumma
         aria-label={`${index === active ? "Open or close" : "Select"} ${product.title}`}
         onClick={() => select(index)}
       >
-        <span className="living-rail-image"><Image src={product.image} alt="" fill sizes="45px" /></span>
+        <span className="living-rail-image"><Image src={imageUrl(product.image)} alt="" fill sizes="45px" /></span>
         <span className="living-rail-copy"><small>{String(index + 1).padStart(2, "0")}</small><strong>{product.title}</strong></span>
       </button>)}
     </div>

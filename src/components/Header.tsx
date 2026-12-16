@@ -16,7 +16,7 @@ const navigation = [
 ];
 
 export function Header() {
-  const { cartCount, products, cms, mode, user } = useStore();
+  const { cartCount, products, cms, user } = useStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -53,7 +53,6 @@ export function Header() {
   return <>
     <div className="bg-ink px-4 py-2 text-center text-xs tracking-wide text-paper">
       {cms.announcement} <Link href="/page/shipping-and-delivery-policy" className="ml-2 underline underline-offset-4">Delivery information</Link>
-      {mode === "preview" && <span className="ml-3 border-l border-paper/40 pl-3 opacity-80">Preview workspace · local changes only</span>}
     </div>
     <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
       <div className="shell flex h-20 items-center justify-between gap-5">

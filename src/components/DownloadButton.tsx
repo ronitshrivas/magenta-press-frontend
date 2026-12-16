@@ -2,11 +2,43 @@
 
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { getClientFirebase } from "@/lib/firebase/client";
 import { useStore } from "@/components/StoreProvider";
+import { api } from "@/lib/api";
 
 export function DownloadButton({ orderId, productId }: { orderId: string; productId: string }) {
-  const { notify } = useStore(); const [busy, setBusy] = useState(false);
-  const download = async () => { setBusy(true); try { const firebase = getClientFirebase(); const token = await firebase?.auth.currentUser?.getIdToken(); if (!token) throw new Error("Secure downloads require Firebase sign-in."); const response = await fetch(`/api/downloads/${orderId}/${productId}`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }); const body = await response.json(); if (!response.ok) throw new Error(body.error || "Download authorization failed"); window.location.assign(body.url); } catch (error) { notify(error instanceof Error ? error.message : "Download failed", "error"); } finally { setBusy(false); } };
+  const { notify } = useStore();
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      // Mint a single-use ticket, then redeem it through the proxy so the Bearer token
+      // (httpOnly cookie) is attached without exposing it to the page.
+      const ticket = await api.post<{ url: string; expiresInSeconds: number }>(`downloads/${encodeURIComponent(orderId)}/${encodeURIComponent(productId)}`);
+      const response = await fetch(`/api/b${ticket.url.replace(/^\/api/, "")}`, { headers: { "x-mp-client": "mp-web" }, credentials: "same-origin" });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { detail?: string } | null;
+        throw new Error(body?.detail || "Download authorization failed");
+      }
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const stub = await response.json() as { storagePath?: string; fileName?: string };
+        notify(stub.fileName ? `${stub.fileName} is authorized. File storage is being provisioned by the press.` : "Download authorized; file storage is being provisioned.", "info");
+        return;
+      }
+      const blob = await response.blob();
+      const disposition = response.headers.get("content-disposition") || "";
+      const fileName = /filename="?([^";]+)"?/.exec(disposition)?.[1] || `${productId}.bin`;
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Download failed", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
   return <button className="button button-secondary" onClick={() => void download()} disabled={busy}><Download size={15} />{busy ? "Authorizing…" : "Get secure download"}</button>;
 }

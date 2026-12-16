@@ -8,8 +8,8 @@ export function toSummary(product: Product): ProductSummary {
     id: product.id, slug: product.slug, title: product.title, author: product.author,
     shortDescription: product.shortDescription, language: product.language, image: product.image, price: product.price,
     priceMinor: product.priceMinor, currency: product.currency, availability: product.availability,
-    stock: product.stock, trackInventory: product.trackInventory, category: product.category,
-    series: product.series, featured: product.featured, type: product.type
+    stock: product.stock ?? null, trackInventory: product.trackInventory, category: product.category,
+    series: product.series, featured: product.featured, type: product.type, status: product.status
   };
 }
 

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Heart, Minus, Plus, ShoppingBag } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { imageUrl } from "@/lib/image-url";
 import { ProductCard } from "@/components/ProductCard";
 import { formatMoney } from "@/lib/commerce";
 import type { Product, ProductSummary } from "@/types";
@@ -20,7 +21,7 @@ export function ProductDetail({ product, related }: { product: Product; related:
     <div className="shell py-8 md:py-14">
       <nav className="mb-8 flex flex-wrap items-center gap-2 text-xs muted" aria-label="Breadcrumb"><Link href="/">Home</Link><span>/</span><Link href={`/shop/${product.category}`}>{product.category}</Link><span>/</span><span aria-current="page" className="max-w-[50vw] truncate text-ink">{product.title}</span></nav>
       <div className="grid gap-10 md:grid-cols-12 lg:gap-16">
-        <div className="md:col-span-6 lg:col-span-5"><div className="border border-line bg-surface p-8 sm:p-14 md:sticky md:top-32"><div className="relative aspect-[4/5]"><Image src={product.image} alt={`${product.title} book cover`} fill priority sizes="(max-width: 768px) 85vw, 40vw" className="object-contain" /></div></div><p className="mt-3 text-center text-[11px] muted">Cover image from the verified MagentaPress catalogue.</p></div>
+        <div className="md:col-span-6 lg:col-span-5"><div className="border border-line bg-surface p-8 sm:p-14 md:sticky md:top-32"><div className="relative aspect-[4/5]"><Image src={imageUrl(product.image)} alt={`${product.title} book cover`} fill priority sizes="(max-width: 768px) 85vw, 40vw" className="object-contain" /></div></div><p className="mt-3 text-center text-[11px] muted">Cover image from the verified MagentaPress catalogue.</p></div>
         <div className="md:col-span-6 lg:col-span-7">
           <p className="eyebrow text-action">{product.collection} · {product.language}</p>
           <h1 className="editorial-title mt-5 text-4xl sm:text-5xl lg:text-6xl">{product.title}</h1>
@@ -29,10 +30,10 @@ export function ProductDetail({ product, related }: { product: Product; related:
           {product.shortDescription && <p className="mt-7 max-w-xl leading-7 muted">{product.shortDescription}</p>}
           <div className="mt-8 flex flex-wrap gap-3">
             <div className="flex h-12 items-center border border-line"><button className="grid h-full w-11 place-items-center hover:bg-surface disabled:opacity-40" onClick={() => setQuantity(value => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={15} /></button><output className="w-10 text-center" aria-live="polite">{quantity}</output><button className="grid h-full w-11 place-items-center hover:bg-surface" onClick={() => setQuantity(value => Math.min(10, value + 1))} disabled={quantity >= 10} aria-label="Increase quantity"><Plus size={15} /></button></div>
-            <button className="button button-primary flex-1 sm:flex-none" disabled={!available} onClick={() => addToCart(product, quantity)}><ShoppingBag size={17} />{available ? "Add to cart" : "Out of stock"}</button>
-            <button className="icon-button h-12 w-12" onClick={() => { if (!user) window.location.href = `/login?next=/${product.slug}`; else toggleWishlist(product.id); }} aria-label={wished ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={wished}><Heart size={18} fill={wished ? "currentColor" : "none"} /></button>
+            <button className="button button-primary flex-1 sm:flex-none" disabled={!available} onClick={() => void addToCart(product, quantity)}><ShoppingBag size={17} />{available ? "Add to cart" : "Out of stock"}</button>
+            <button className="icon-button h-12 w-12" onClick={() => { if (!user) window.location.href = `/login?next=/${product.slug}`; else void toggleWishlist(product.id); }} aria-label={wished ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={wished}><Heart size={18} fill={wished ? "currentColor" : "none"} /></button>
           </div>
-          <div className="mt-8 border-y border-line py-5 text-sm"><p className="flex gap-3"><Check size={17} className="shrink-0 text-action" /><span>{product.shippingNote || "Shipping is calculated at checkout."}</span></p><p className="mt-3 flex gap-3"><Check size={17} className="shrink-0 text-action" /><span>Secure server-validated checkout. No payment is completed in preview mode.</span></p></div>
+          <div className="mt-8 border-y border-line py-5 text-sm"><p className="flex gap-3"><Check size={17} className="shrink-0 text-action" /><span>{product.shippingNote || "Shipping is calculated at checkout."}</span></p><p className="mt-3 flex gap-3"><Check size={17} className="shrink-0 text-action" /><span>Secure server-validated checkout. Prices and stock are always confirmed by the server.</span></p></div>
           {product.editions.length > 0 && <div className="mt-7"><h2 className="text-sm font-medium">Other language editions</h2><div className="mt-3 flex flex-wrap gap-2">{product.editions.map(edition => <Link key={`${edition.title}-${edition.language}`} href={`/${edition.slug}`} className={`min-h-11 border px-4 py-3 text-sm ${edition.slug === product.slug ? "border-ink" : "border-line hover:border-action hover:text-action"}`}>{edition.language}</Link>)}</div></div>}
         </div>
       </div>

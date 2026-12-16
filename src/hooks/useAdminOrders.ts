@@ -1,19 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
-import { adminFetch } from "@/lib/admin-client";
+import { api } from "@/lib/api";
 import type { Order } from "@/types";
 
 export function useAdminOrders() {
-  const { orders: ownOrders, mode, role, notify } = useStore();
-  const [remote, setRemote] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(mode === "firebase");
-  useEffect(() => {
-    if (mode !== "firebase" || !role) { setLoading(false); return; }
-    let active = true;
-    adminFetch<Order[]>("/api/admin/orders").then(value => { if (active) setRemote(value); }).catch(error => notify(error.message, "error")).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [mode, role, notify]);
-  return { orders: mode === "preview" ? ownOrders : remote, setRemote, loading };
+  const { capabilities, notify } = useStore();
+  const [orders, setRemote] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const reload = useCallback(async () => {
+    if (!capabilities.includes("orders")) { setLoading(false); return; }
+    setLoading(true);
+    try {
+      setRemote(await api.get<Order[]>("admin/orders"));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Orders could not be loaded", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [capabilities, notify]);
+  useEffect(() => { void reload(); }, [reload]);
+  return { orders, setRemote, loading, reload };
 }

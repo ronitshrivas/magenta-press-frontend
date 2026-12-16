@@ -6,10 +6,11 @@ RUN npm ci
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-ARG NEXT_PUBLIC_DATA_MODE=firebase
-ARG NEXT_PUBLIC_SITE_URL=https://magentapress-978829852687.asia-south1.run.app
-ENV NEXT_PUBLIC_DATA_MODE=${NEXT_PUBLIC_DATA_MODE}
+ARG NEXT_PUBLIC_SITE_URL=https://magentapress.in
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+# Server-only origin of the .NET API, used by SSR and the /api/b proxy.
+ARG API_BASE_URL=http://localhost:5254
+ENV API_BASE_URL=${API_BASE_URL}
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

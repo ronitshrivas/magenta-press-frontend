@@ -15,5 +15,5 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const [{ category: slug }, search] = await Promise.all([params, searchParams]);
   const category = (await getCategories()).find(item => item.slug === slug);
   if (!category) notFound();
-  return <div className="rr-page min-h-screen"><div className="shell section-space pt-10 md:pt-14"><ReadingRoom category={category} initialQuery={value(search.q)} initialLanguage={value(search.language)} initialAvailability={value(search.availability)} initialSort={value(search.sort) || "popular"} initialPage={Number(value(search.page)) || 1} /></div></div>;
+  return <div className="rr-page min-h-screen"><div className="shell section-space pt-10 md:pt-14"><ReadingRoom category={category} initialQuery={value(search.q)} initialLanguage={value(search.language)} initialAvailability={value(search.availability)} initialPrice={value(search.price)} initialSort={value(search.sort) || "popular"} initialPage={Number(value(search.page)) || 1} /></div></div>;
 }

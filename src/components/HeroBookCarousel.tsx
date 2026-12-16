@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { imageUrl } from "@/lib/image-url";
 import type { ProductSummary } from "@/types";
 
 const SLOTS: Record<number, { x: string; z: number; rotateY: number; scale: number; opacity: number; zIndex: number }> = {
@@ -30,7 +31,7 @@ function Book3D({ product }: { product: ProductSummary }) {
     <div className="book3d-face book3d-spine" />
     <div className="book3d-face book3d-pages" />
     <div className="book3d-face book3d-cover">
-      <Image src={product.image} alt={`${product.title} cover`} fill sizes="(max-width: 640px) 45vw, 240px" className="object-contain" />
+      <Image src={imageUrl(product.image)} alt={`${product.title} cover`} fill sizes="(max-width: 640px) 45vw, 240px" className="object-contain" />
     </div>
   </div>;
 }

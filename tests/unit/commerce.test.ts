@@ -3,8 +3,8 @@ import { calculateShipping, canTransitionOrder, cartSubtotal, filterProducts, is
 import type { CartLine, ProductSummary, ShippingSettings } from "@/types";
 
 const shipping: ShippingSettings = { baseRateMinor: 9000, freeShippingThresholdMinor: null, serviceablePincodes: [], deliveryEstimate: "", previewAcceptAnySixDigitPin: true };
-const product: ProductSummary = { id: "1", slug: "book", title: "A Book", author: "Author", shortDescription: "Test book description", language: "English", image: "/book.webp", price: 100, priceMinor: 10000, currency: "INR", availability: "available", stock: null, trackInventory: false, category: "books", series: "Series", featured: false, type: "physical_book" };
-const line: CartLine = { productId: "1", quantity: 2, title: "A Book", author: "Author", type: "physical_book", slug: "book", image: "/book.webp", priceMinor: 10000, currency: "INR", language: "English", availability: "available" };
+const product: ProductSummary = { id: "1", slug: "book", title: "A Book", author: "Author", shortDescription: "Test book description", language: "English", image: "/book.webp", price: 100, priceMinor: 10000, currency: "INR", availability: "available", stock: null, trackInventory: false, category: "books", series: "Series", featured: false, type: "physical_book", status: "published" };
+const line: CartLine = { bookId: "1", quantity: 2, title: "A Book", author: "Author", type: "physical_book", slug: "book", image: "/book.webp", priceMinor: 10000, currency: "INR", language: "English", availability: "available", lineTotalMinor: 20000 };
 describe("commerce invariants", () => {
   it("uses integer minor-unit arithmetic", () => expect(cartSubtotal([line])).toBe(20000));
   it("calculates configured shipping and free threshold", () => { expect(calculateShipping(10000, shipping)).toBe(9000); expect(calculateShipping(10000, { ...shipping, freeShippingThresholdMinor: 10000 })).toBe(0); expect(calculateShipping(0, shipping)).toBe(0); });

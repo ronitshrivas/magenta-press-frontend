@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { BOOK_DEPTH, BOOK_HEIGHT, BOOK_WIDTH, SPINE_COLORS, pageTexture, shadowTexture, spineTexture } from "@/components/bookTextures";
 import type { ProductSummary } from "@/types";
+import { imageUrl } from "@/lib/image-url";
 
 type BookDetailSceneProps = {
   product: ProductSummary;
@@ -105,7 +106,7 @@ export default function BookDetailScene(props: BookDetailSceneProps) {
     scene.add(root);
 
     const loader = new THREE.TextureLoader();
-    loader.load(product.image, texture => {
+    loader.load(imageUrl(product.image), texture => {
       if (disposed) { texture.dispose(); return; }
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());

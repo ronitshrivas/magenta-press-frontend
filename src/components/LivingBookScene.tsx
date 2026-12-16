@@ -4,10 +4,12 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { BOOK_DEPTH, BOOK_HEIGHT, BOOK_WIDTH, SPINE_COLORS, pageTexture, shadowTexture, spineTexture } from "@/components/bookTextures";
 import type { ProductSummary } from "@/types";
+import { imageUrl } from "@/lib/image-url";
 
 type LivingBookSceneProps = {
   products: ProductSummary[];
   active: number;
+  slowConnection: boolean;
   phase: 0 | 1 | 2 | 3;
   opened: boolean;
   playing: boolean;
@@ -31,6 +33,7 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
   const latest = useRef(props);
   const rigsRef = useRef<BookRig[]>([]);
   const updatePagesRef = useRef<() => void>(() => {});
+  const loadCoverRef = useRef<(index: number) => void>(() => {});
   latest.current = props;
 
   useEffect(() => {
@@ -109,12 +112,12 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
       const hinge = new THREE.Group();
       hinge.position.set(-BOOK_WIDTH / 2, 0, BOOK_DEPTH / 2 + 0.04);
       const coverMaterial = new THREE.MeshBasicMaterial({ color: cloth, toneMapped: false });
-      const cover = new THREE.Mesh(
-        new THREE.BoxGeometry(BOOK_WIDTH, BOOK_HEIGHT, 0.05),
-        [backMaterial, backMaterial, backMaterial, backMaterial, coverMaterial, backMaterial]
-      );
+      const cover = new THREE.Mesh(new THREE.BoxGeometry(BOOK_WIDTH, BOOK_HEIGHT, 0.05), backMaterial);
       cover.position.x = BOOK_WIDTH / 2;
       hinge.add(cover);
+      const coverArtwork = new THREE.Mesh(new THREE.PlaneGeometry(BOOK_WIDTH - 0.035, BOOK_HEIGHT - 0.035), coverMaterial);
+      coverArtwork.position.set(BOOK_WIDTH / 2, 0, 0.026);
+      hinge.add(coverArtwork);
       const leftReadingPage = new THREE.Mesh(new THREE.PlaneGeometry(BOOK_WIDTH - 0.09, BOOK_HEIGHT - 0.09), leftPage);
       leftReadingPage.position.set(BOOK_WIDTH / 2, 0, -0.03);
       leftReadingPage.rotation.y = Math.PI;
@@ -122,19 +125,56 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
       root.add(hinge);
       scene.add(root);
 
-      loader.load(product.image, texture => {
-        if (disposed) { texture.dispose(); return; }
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-        coverMaterial.map = texture;
-        coverMaterial.color.set(0xffffff);
-        coverMaterial.needsUpdate = true;
-      }, undefined, () => {
-        // The cloth-colored cover remains as a usable fallback if an image fails.
-      });
       return { root, hinge, coverMaterial, leftPage, rightPage, openAmount: 0 };
     });
     rigsRef.current = rigs;
+
+    const loadedCovers = new Set<number>();
+    const coverQueue: number[] = [];
+    let loadingCover: number | null = null;
+    let processCoverQueue = () => {};
+    const queueCover = (index: number) => {
+      if (disposed || index < 0 || index >= props.products.length || loadedCovers.has(index) || loadingCover === index || coverQueue.includes(index)) return;
+      coverQueue.push(index);
+      processCoverQueue();
+    };
+    processCoverQueue = () => {
+      if (disposed || loadingCover !== null) return;
+      const index = coverQueue.shift();
+      if (index === undefined) return;
+      loadingCover = index;
+      const product = props.products[index];
+      loader.load(imageUrl(product.image), texture => {
+        loadingCover = null;
+        if (disposed) { texture.dispose(); return; }
+        loadedCovers.add(index);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        rigs[index].coverMaterial.map = texture;
+        rigs[index].coverMaterial.color.set(0xffffff);
+        rigs[index].coverMaterial.needsUpdate = true;
+        if (latest.current.active === index) latest.current.onReady();
+        processCoverQueue();
+      }, undefined, () => {
+        loadingCover = null;
+        if (latest.current.active === index) {
+          coverQueue.length = 0;
+          latest.current.onUnavailable();
+          return;
+        }
+        processCoverQueue();
+      });
+    };
+    const loadVisibleCovers = (active: number) => {
+      coverQueue.length = 0;
+      queueCover(active);
+      if (!latest.current.slowConnection && props.products.length > 1) {
+        queueCover((active - 1 + props.products.length) % props.products.length);
+        queueCover((active + 1) % props.products.length);
+      }
+    };
+    loadCoverRef.current = loadVisibleCovers;
+    loadVisibleCovers(props.active);
 
     updatePagesRef.current = () => {
       const state = latest.current;
@@ -287,12 +327,12 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
     intersectionObserver.observe(host);
     document.addEventListener("visibilitychange", syncPlayback);
     syncPlayback();
-    props.onReady();
 
     return () => {
       disposed = true;
       rigsRef.current = [];
       updatePagesRef.current = () => {};
+      loadCoverRef.current = () => {};
       if (frame !== null) cancelAnimationFrame(frame);
       intersectionObserver.disconnect();
       resizeObserver.disconnect();
@@ -319,7 +359,7 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
     };
   }, [props.products]);
 
-  useEffect(() => { updatePagesRef.current(); }, [props.active, props.products]);
+  useEffect(() => { updatePagesRef.current(); loadCoverRef.current(props.active); }, [props.active, props.products, props.slowConnection]);
 
   return <div ref={hostRef} className="living-book-canvas" aria-hidden="true" />;
 }

@@ -5,12 +5,44 @@ import { Save } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 
 export default function AdminSettings() {
-  const { shipping, saveShipping, mode, notify } = useStore();
+  const { shipping, saveShipping, notify } = useStore();
   const [baseRate, setBaseRate] = useState((shipping.baseRateMinor / 100).toString());
   const [threshold, setThreshold] = useState(shipping.freeShippingThresholdMinor === null ? "" : String(shipping.freeShippingThresholdMinor / 100));
   const [estimate, setEstimate] = useState(shipping.deliveryEstimate);
   const [pincodes, setPincodes] = useState(shipping.serviceablePincodes.join("\n"));
   const [previewPins, setPreviewPins] = useState(shipping.previewAcceptAnySixDigitPin);
-  const save = async () => { const rate = Number(baseRate); const free = threshold ? Number(threshold) : null; if (rate < 0 || (free !== null && free <= 0)) { notify("Enter valid non-negative shipping amounts.", "error"); return; } try { await saveShipping({ baseRateMinor: Math.round(rate * 100), freeShippingThresholdMinor: free === null ? null : Math.round(free * 100), serviceablePincodes: [...new Set(pincodes.split(/\s+/).filter(pin => /^\d{6}$/.test(pin)))], deliveryEstimate: estimate, previewAcceptAnySixDigitPin: mode === "preview" && previewPins }); } catch (error) { notify(error instanceof Error ? error.message : "Settings save failed", "error"); } };
-  return <section><p className="eyebrow muted">Store configuration</p><h2 className="editorial-title mt-3 text-4xl">Shipping & settings</h2><div className="mt-8 max-w-2xl border-y border-line py-7"><div className="grid gap-5 sm:grid-cols-2"><label><span className="label">Base shipping rate (INR)</span><input className="input" type="number" min="0" step="0.01" value={baseRate} onChange={event => setBaseRate(event.target.value)} /></label><label><span className="label">Free shipping from (optional)</span><input className="input" type="number" min="0" step="0.01" value={threshold} onChange={event => setThreshold(event.target.value)} placeholder="No threshold" /></label></div><label className="mt-5 block"><span className="label">Delivery estimate</span><input className="input" value={estimate} onChange={event => setEstimate(event.target.value)} /></label><label className="mt-5 block"><span className="label">Serviceable PIN codes (one per line; blank uses preview validation)</span><textarea className="input min-h-32 py-3 font-mono" value={pincodes} onChange={event => setPincodes(event.target.value)} /></label>{mode === "preview" && <label className="mt-4 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={previewPins} onChange={event => setPreviewPins(event.target.checked)} />Accept any syntactically valid six-digit PIN in preview</label>}<div className="mt-5 border border-line bg-surface p-4 text-xs leading-5 muted">Production checkout reads shipping settings again on the server. Client totals, free-shipping thresholds and serviceability are never authoritative.</div><button className="button button-primary mt-5" onClick={() => void save()}><Save size={15} />Save shipping settings</button></div><div className="mt-7"><h3 className="editorial-title text-3xl">Operational status</h3><dl className="mt-4 grid gap-px border border-line bg-line sm:grid-cols-2"><div className="bg-paper p-5"><dt className="text-xs muted">Backend mode</dt><dd className="mt-2 capitalize">{mode}</dd></div><div className="bg-paper p-5"><dt className="text-xs muted">Payment provider</dt><dd className="mt-2">{mode === "preview" ? "Disabled — no real payment" : "Configured server-side"}</dd></div><div className="bg-paper p-5"><dt className="text-xs muted">Deployment</dt><dd className="mt-2">Not published</dd></div><div className="bg-paper p-5"><dt className="text-xs muted">Audit history</dt><dd className="mt-2">Server audit log on privileged Firebase mutations</dd></div></dl></div></section>;
+  const save = async () => { const rate = Number(baseRate); const free = threshold ? Number(threshold) : null; if (rate < 0 || (free !== null && free <= 0)) { notify("Enter valid non-negative shipping amounts.", "error"); return; } try { await saveShipping({ baseRateMinor: Math.round(rate * 100), freeShippingThresholdMinor: free === null ? null : Math.round(free * 100), serviceablePincodes: [...new Set(pincodes.split(/\s+/).filter(pin => /^\d{6}$/.test(pin)))], deliveryEstimate: estimate, previewAcceptAnySixDigitPin: previewPins }); } catch (error) { notify(error instanceof Error ? error.message : "Settings save failed", "error"); } };
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="a-eyebrow">Store configuration</p>
+        <h2 className="a-title mt-1 text-2xl">Shipping & settings</h2>
+      </div>
+
+      <div className="a-card max-w-2xl p-5 sm:p-6">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label><span className="a-label">Base shipping rate (INR)</span><input className="a-input" type="number" min="0" step="0.01" value={baseRate} onChange={event => setBaseRate(event.target.value)} /></label>
+          <label><span className="a-label">Free shipping from (optional)</span><input className="a-input" type="number" min="0" step="0.01" value={threshold} onChange={event => setThreshold(event.target.value)} placeholder="No threshold" /></label>
+        </div>
+        <label className="mt-4 block"><span className="a-label">Delivery estimate</span><input className="a-input" value={estimate} onChange={event => setEstimate(event.target.value)} /></label>
+        <label className="mt-4 block"><span className="a-label">Serviceable PIN codes (one per line; blank uses the accept-any-PIN flag)</span><textarea className="a-input min-h-32 font-mono" value={pincodes} onChange={event => setPincodes(event.target.value)} /></label>
+        <label className="mt-4 flex items-center gap-2.5 text-[13px] text-slate-700 dark:text-slate-300">
+          <input type="checkbox" checked={previewPins} onChange={event => setPreviewPins(event.target.checked)} />
+          Accept any syntactically valid six-digit PIN (useful before go-live)
+        </label>
+        <div className="a-note mt-4">Checkout reads shipping settings again on the server. Client totals, free-shipping thresholds and serviceability are never authoritative.</div>
+        <button className="a-btn a-btn-rose mt-5" onClick={() => void save()}><Save size={15} />Save shipping settings</button>
+      </div>
+
+      <div>
+        <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">Operational status</h3>
+        <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="bg-white p-5 dark:bg-slate-900"><dt className="text-xs text-slate-500 dark:text-slate-400">Backend</dt><dd className="mt-2 text-[13px] font-medium text-slate-900 dark:text-slate-100">MagentaPress API (.NET)</dd></div>
+          <div className="bg-white p-5 dark:bg-slate-900"><dt className="text-xs text-slate-500 dark:text-slate-400">Payment provider</dt><dd className="mt-2 text-[13px] font-medium text-slate-900 dark:text-slate-100">Configured server-side</dd></div>
+          <div className="bg-white p-5 dark:bg-slate-900"><dt className="text-xs text-slate-500 dark:text-slate-400">Deployment</dt><dd className="mt-2 text-[13px] font-medium text-slate-900 dark:text-slate-100">Not published</dd></div>
+          <div className="bg-white p-5 dark:bg-slate-900"><dt className="text-xs text-slate-500 dark:text-slate-400">Audit history</dt><dd className="mt-2 text-[13px] font-medium text-slate-900 dark:text-slate-100">Append-only audit log on privileged mutations</dd></div>
+        </dl>
+      </div>
+    </div>
+  );
 }

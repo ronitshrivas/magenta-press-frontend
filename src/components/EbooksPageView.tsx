@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, BookOpen, Globe, Tablet } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import type { ContentPage } from "@/types";
+import { imageUrl } from "@/lib/image-url";
 
 const STORES: Record<string, string> = {
   USA: "amazon.com",
@@ -60,7 +61,7 @@ export function EbooksPageView({ page }: { page: ContentPage }) {
           const query = entry.title === "KINDLE Editions" ? "Sri M" : entry.title;
           return <div key={entry.title} className="grid gap-6 border border-line bg-paper p-6 sm:grid-cols-[110px_1fr] md:p-8">
             <div className="relative mx-auto aspect-[3/4] w-28 bg-surface sm:w-full">
-              {cover ? <Image src={cover} alt={`${title} cover`} fill sizes="110px" className="object-contain" /> : <BookOpen className="absolute inset-0 m-auto muted" size={30} />}
+              {cover ? <Image src={imageUrl(cover)} alt={`${title} cover`} fill sizes="110px" className="object-contain" /> : <BookOpen className="absolute inset-0 m-auto muted" size={30} />}
             </div>
             <div>
               <h2 className="editorial-title max-w-2xl text-2xl leading-snug md:text-3xl">{title}</h2>

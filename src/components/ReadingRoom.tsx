@@ -1,24 +1,27 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { ComponentType, CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, X } from "lucide-react";
+import React, { ComponentType, CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Search, ShoppingBag } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { imageUrl } from "@/lib/image-url";
 import { filterProducts, formatMoney, searchProducts } from "@/lib/commerce";
 import type { Availability, Category, ProductSummary } from "@/types";
-
-const BookDetailScene = dynamic(() => import("@/components/BookDetailScene"), { ssr: false });
 
 const SPINE_COLORS = ["#721b3c", "#263e37", "#9a583b", "#353149", "#7b3130", "#4a5a68", "#7b6136", "#442d3a"];
 const VIEWS = ["spines", "covers", "grid", "list"] as const;
 type View = (typeof VIEWS)[number];
 const pageSize = 36;
 const DEFAULT_ASPECT = 0.72;
-const FLIGHT_EASE = "cubic-bezier(.16,1,.3,1)";
+
+const PRICE_RANGES = [
+  { id: "under-250", label: "Under ₹250", min: 0, max: 25000 },
+  { id: "250-500", label: "₹250 – ₹500", min: 25000, max: 50000 },
+  { id: "500-1000", label: "₹500 – ₹1,000", min: 50000, max: 100000 },
+  { id: "above-1000", label: "₹1,000 & above", min: 100000, max: Number.POSITIVE_INFINITY }
+] as const;
 
 const spineColorOf = (product: ProductSummary) => SPINE_COLORS[Number(product.id.replace(/\D/g, "") || "0") % SPINE_COLORS.length];
 
@@ -27,19 +30,12 @@ interface Props {
   initialQuery?: string;
   initialLanguage?: string;
   initialAvailability?: string;
+  initialPrice?: string;
   initialSort?: string;
   initialPage?: number;
 }
 
 interface BookGeo { width: number; height: number; depth: number }
-interface Flight {
-  product: ProductSummary;
-  rect: { left: number; top: number; width: number; height: number };
-  geo: BookGeo;
-  spine: string;
-  pose: "spine" | "cover";
-}
-type Phase = "opening" | "open" | "closing" | "added";
 
 const iconProps = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const SpinesIcon = () => <svg {...iconProps} aria-hidden="true"><path d="M5 4v16M10 4v16M14.5 4.5l4.2 15" /></svg>;
@@ -62,7 +58,7 @@ const BookSolid = React.memo(function BookSolid({ product, geo, spine, priority 
   >
     <div className="rr-book-face rr-book-front">
       <Image
-        src={product.image} alt="" fill sizes="180px" priority={priority} draggable={false}
+        src={imageUrl(product.image)} alt="" fill sizes="180px" priority={priority} draggable={false}
         style={{ objectFit: "cover" }}
       />
     </div>
@@ -73,39 +69,24 @@ const BookSolid = React.memo(function BookSolid({ product, geo, spine, priority 
   </div>;
 });
 
-export function ReadingRoom({ category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialSort = "popular", initialPage = 1 }: Props) {
+export function ReadingRoom({ category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialPrice = "", initialSort = "popular", initialPage = 1 }: Props) {
   const { products, addToCart } = useStore();
   const router = useRouter();
   const [view, setView] = useState<View>("spines");
-  const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [language, setLanguage] = useState(initialLanguage);
   const [availability, setAvailability] = useState(initialAvailability as Availability | "");
+  const [price, setPrice] = useState(initialPrice);
   const [sort, setSort] = useState(initialSort);
   const [page, setPage] = useState(initialPage);
-  const [flight, setFlight] = useState<Flight | null>(null);
-  const [phase, setPhase] = useState<Phase>("open");
-  const [opened, setOpened] = useState(false);
-  const [sceneState, setSceneState] = useState<"loading" | "ready" | "unavailable">("loading");
-  const [reducedMotion, setReducedMotion] = useState(false);
   const shelvesRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const transportRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const lastTriggerRef = useRef<HTMLElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
   useEffect(() => {
-    setMounted(true);
     try {
       const saved = localStorage.getItem("magentapress-view");
       if (VIEWS.includes(saved as View)) setView(saved as View);
     } catch { /* storage may be unavailable */ }
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
   }, []);
 
   useEffect(() => {
@@ -120,11 +101,15 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
 
   const languages = [...new Set(products.map(product => product.language))].sort();
   const base = useMemo(() => category ? products.filter(product => product.category === category.slug) : products, [category, products]);
-  const filtered = useMemo(() => filterProducts(searchProducts(base, query), {
-    language: language || undefined,
-    availability: availability || undefined,
-    sort: sort as "popular" | "newest" | "price-asc" | "price-desc"
-  }), [base, query, language, availability, sort]);
+  const filtered = useMemo(() => {
+    const result = filterProducts(searchProducts(base, query), {
+      language: language || undefined,
+      availability: availability || undefined,
+      sort: sort as "popular" | "newest" | "price-asc" | "price-desc"
+    });
+    const range = PRICE_RANGES.find(item => item.id === price);
+    return range ? result.filter(product => product.priceMinor >= range.min && product.priceMinor < range.max) : result;
+  }, [base, query, language, availability, price, sort]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const visible = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -142,7 +127,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     return chunked;
   }, [visible, columns]);
 
-  const geometryFor = useCallback((product: ProductSummary): BookGeo => {
+  const geometryFor = (product: ProductSummary): BookGeo => {
     const aspect = DEFAULT_ASPECT;
     const width0 = containerWidth || 1280;
     if (view === "spines") {
@@ -157,149 +142,32 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     }
     const height = view === "list" ? (mobile ? 95 : 118) : (mobile ? 145 : 190);
     return { width: height * aspect, height, depth: Math.max(10, height * aspect * 0.11) };
-  }, [view, columns, containerWidth, mobile]);
+  };
 
-  const syncUrl = (next: { q?: string; language?: string; availability?: string; sort?: string }) => {
+  const syncUrl = (next: { q?: string; language?: string; availability?: string; price?: string; sort?: string }) => {
     const params = new URLSearchParams();
-    const merged = { q: query.trim(), language, availability, sort, ...next };
+    const merged = { q: query.trim(), language, availability, price, sort, ...next };
     if (merged.q) params.set("q", merged.q);
     if (merged.language) params.set("language", merged.language);
     if (merged.availability) params.set("availability", merged.availability);
+    if (merged.price) params.set("price", merged.price);
     if (merged.sort && merged.sort !== "popular") params.set("sort", merged.sort);
     const suffix = params.toString();
     router.replace(`${window.location.pathname}${suffix ? `?${suffix}` : ""}`, { scroll: false });
   };
-  const changeFilter = (key: "language" | "availability" | "sort", value: string) => {
+  const changeFilter = (key: "language" | "availability" | "price" | "sort", value: string) => {
     if (key === "language") setLanguage(value);
     if (key === "availability") setAvailability(value as Availability | "");
+    if (key === "price") setPrice(value);
     if (key === "sort") setSort(value);
     setPage(1);
     syncUrl({ [key]: value });
   };
-  const reset = () => { setQuery(""); setLanguage(""); setAvailability(""); setSort("popular"); setPage(1); router.replace(window.location.pathname); };
+  const reset = () => { setQuery(""); setLanguage(""); setAvailability(""); setPrice(""); setSort("popular"); setPage(1); router.replace(window.location.pathname); };
   const changeView = (next: View) => {
     setView(next);
     try { localStorage.setItem("magentapress-view", next); } catch { /* storage may be unavailable */ }
   };
-
-  const flightTarget = useCallback((current: Flight) => {
-    const stage = stageRef.current;
-    if (!stage) return { dx: 0, dy: 0, scale: 1 };
-    const stageRect = stage.getBoundingClientRect();
-    const aspect = current.geo.width / current.geo.height;
-    const targetWidth = Math.min(280, stageRect.width * 0.8, stageRect.height * 0.78 * aspect);
-    return {
-      dx: stageRect.left + stageRect.width / 2 - (current.rect.left + current.rect.width / 2),
-      dy: stageRect.top + stageRect.height / 2 - (current.rect.top + current.rect.height / 2),
-      scale: targetWidth / current.geo.width
-    };
-  }, []);
-
-  const openBook = (product: ProductSummary, trigger: HTMLElement) => {
-    if (flight) return;
-    const mini = trigger.querySelector<HTMLElement>(".rr-mini-position");
-    const source = (mini || trigger).getBoundingClientRect();
-    lastTriggerRef.current = trigger;
-    setSceneState("loading");
-    setOpened(false);
-    setFlight({
-      product,
-      rect: { left: source.left, top: source.top, width: source.width, height: source.height },
-      geo: geometryFor(product),
-      spine: spineColorOf(product),
-      pose: view === "spines" ? "spine" : "cover"
-    });
-    setPhase("opening");
-  };
-  const finishClose = useCallback(() => {
-    setFlight(null);
-    if (lastTriggerRef.current?.isConnected) lastTriggerRef.current.focus({ preventScroll: true });
-    lastTriggerRef.current = null;
-  }, []);
-  const closeBook = useCallback(() => {
-    setPhase(current => (current === "open" || current === "opening") ? "closing" : current);
-  }, []);
-  const addSelectedBook = () => {
-    if (!flight || phase !== "open") return;
-    addToCart(flight.product);
-    if (flight.product.availability === "available") setPhase("added");
-  };
-
-  useEffect(() => {
-    if (phase !== "opening" || !flight) return;
-    const transport = transportRef.current;
-    if (!transport) return;
-    const solid = transport.querySelector<HTMLElement>(".rr-book-solid");
-    const { dx, dy, scale } = flightTarget(flight);
-    const duration = reducedMotion ? 0 : 640;
-    const move = transport.animate([
-      { transform: "translate3d(0,0,0) scale(1)", opacity: 1 },
-      { offset: 0.78, transform: `translate3d(${dx}px,${dy - 36}px,0) scale(${scale * 1.03})`, opacity: 1 },
-      { transform: `translate3d(${dx}px,${dy}px,0) scale(${scale})`, opacity: 1 }
-    ], { duration, easing: FLIGHT_EASE, fill: "forwards" });
-    const turn = solid?.animate([
-      { transform: flight.pose === "spine" ? "rotateY(90deg) rotateX(0deg)" : "rotateY(-8deg) rotateX(0deg)" },
-      { transform: "rotateY(-18deg) rotateX(3deg)" }
-    ], { duration: duration + 30, easing: FLIGHT_EASE, fill: "forwards" });
-    let cancelled = false;
-    Promise.all([move.finished, turn?.finished ?? Promise.resolve()])
-      .then(() => { if (!cancelled) setPhase("open"); })
-      .catch(() => { /* animation cancelled */ });
-    return () => { cancelled = true; move.cancel(); turn?.cancel(); };
-  }, [phase, flight, reducedMotion, flightTarget]);
-
-  useEffect(() => {
-    if ((phase !== "closing" && phase !== "added") || !flight) return;
-    const transport = transportRef.current;
-    if (!transport) { finishClose(); return; }
-    const solid = transport.querySelector<HTMLElement>(".rr-book-solid");
-    const { dx, dy, scale } = flightTarget(flight);
-    const pose = flight.pose === "spine" ? "rotateY(90deg) rotateX(0deg)" : "rotateY(-8deg) rotateX(0deg)";
-    transport.style.transform = `translate3d(${dx}px,${dy}px,0) scale(${scale})`;
-    transport.style.opacity = "1";
-    if (solid) solid.style.transform = "rotateY(-18deg) rotateX(3deg)";
-    const frame = requestAnimationFrame(() => {
-      if (phase === "added") {
-        const cartIcon = document.querySelector("a[href='/cart']")?.getBoundingClientRect();
-        const targetX = cartIcon ? cartIcon.left + cartIcon.width / 2 : window.innerWidth - 60;
-        const targetY = cartIcon ? cartIcon.top + cartIcon.height / 2 : 40;
-        const move = transport.animate([
-          { transform: transport.style.transform, opacity: 1 },
-          { transform: `translate3d(${targetX - (flight.rect.left + flight.rect.width / 2)}px,${targetY - (flight.rect.top + flight.rect.height / 2)}px,0) scale(0.06)`, opacity: 0 }
-        ], { duration: reducedMotion ? 0 : 480, easing: "cubic-bezier(.4,0,.3,1)", fill: "forwards" });
-        move.finished.then(finishClose).catch(finishClose);
-        return;
-      }
-      const move = transport.animate([
-        { transform: transport.style.transform, opacity: 1 },
-        { transform: "translate3d(0,0,0) scale(1)", opacity: 1 }
-      ], { duration: reducedMotion ? 0 : 480, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
-      const turn = solid?.animate([
-        { transform: solid.style.transform },
-        { transform: pose }
-      ], { duration: reducedMotion ? 0 : 480, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
-      Promise.all([move.finished, turn?.finished ?? Promise.resolve()]).then(finishClose).catch(finishClose);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [phase, flight, reducedMotion, flightTarget, finishClose]);
-
-  useEffect(() => {
-    if (!flight) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
-  }, [flight]);
-
-  useEffect(() => {
-    if (phase === "open" && flight) closeRef.current?.focus({ preventScroll: true });
-  }, [phase, flight]);
-
-  useEffect(() => {
-    if (!flight || phase !== "open") return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeBook(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [flight, phase, closeBook]);
 
   const heading = category?.name || "The reading room";
   const description = category?.description;
@@ -311,7 +179,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
         <h1 className="rr-title">{heading}<span>.</span></h1>
         {description && <p className="rr-intro-copy">{description}</p>}
       </div>
-      <p className="rr-interaction-note"><span>Hover to peek · Click a book to preview</span><br /><span className="rr-instruction-touch">Tap a book to preview</span></p>
+      <p className="rr-interaction-note"><span>Hover to peek · Click a book to view details</span><br /><span className="rr-instruction-touch">Tap a book to view details</span></p>
     </div>
 
     <div className="rr-toolbar">
@@ -335,6 +203,12 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
           {languages.map(item => <option key={item}>{item}</option>)}
         </select>
       </label>
+      <label><span className="rr-control-label">Price</span>
+        <select value={price} onChange={event => changeFilter("price", event.target.value)}>
+          <option value="">Any price</option>
+          {PRICE_RANGES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
       <label><span className="rr-control-label">Availability</span>
         <select value={availability} onChange={event => changeFilter("availability", event.target.value)}>
           <option value="">All titles</option>
@@ -351,7 +225,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
           <option value="price-desc">Price: high to low</option>
         </select>
       </label>
-      {(language || availability || query || sort !== "popular") && <button type="button" className="rr-text-button" onClick={reset}>Clear filters</button>}
+      {(language || availability || price || query || sort !== "popular") && <button type="button" className="rr-text-button" onClick={reset}>Clear filters</button>}
     </div>
 
     {visible.length > 0 ? <div className="rr-shelves" data-view={view} ref={shelvesRef} style={{ "--columns": columns } as CSSProperties}>
@@ -359,12 +233,12 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
         <span className="rr-shelf-number" aria-hidden="true">{String(rowIndex + 1).padStart(2, "0")}</span>
         {row.map((product, index) => {
           const geo = geometryFor(product);
-          return <div className="rr-book-slot" key={product.id} data-selected={flight?.product.id === product.id}>
-            <button type="button" className="rr-slot-trigger" aria-label={`Preview ${product.title}`} aria-haspopup="dialog" title={product.title} onClick={event => openBook(product, event.currentTarget)}>
+          return <div className="rr-book-slot" key={product.id}>
+            <Link className="rr-slot-trigger" href={`/${product.slug}`} aria-label={`View ${product.title}`} title={product.title}>
               <span className="rr-mini-position" style={{ "--book-w": `${geo.width}px`, "--book-h": `${geo.height}px` } as CSSProperties}>
                 <BookSolid product={product} geo={geo} spine={spineColorOf(product)} priority={safePage === 1 && rowIndex === 0 && index < 6} />
               </span>
-            </button>
+            </Link>
             {product.availability !== "available" && <span className="rr-slot-badge">Unavailable</span>}
           </div>;
         })}
@@ -372,19 +246,19 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
       {view === "grid" && <div className="rr-card-grid">
         {visible.map((product, index) => {
           const geo = geometryFor(product);
-          return <article className="rr-product-card" key={product.id} data-selected={flight?.product.id === product.id}>
-            <button type="button" className="rr-card-stage rr-slot-trigger" aria-label={`Preview ${product.title}`} aria-haspopup="dialog" title={product.title} onClick={event => openBook(product, event.currentTarget)}>
+          return <article className="rr-product-card" key={product.id}>
+            <Link className="rr-card-stage rr-slot-trigger" href={`/${product.slug}`} aria-label={`View ${product.title}`} title={product.title}>
               <span className="rr-mini-position" style={{ "--book-w": `${geo.width}px`, "--book-h": `${geo.height}px` } as CSSProperties}>
                 <BookSolid product={product} geo={geo} spine={spineColorOf(product)} priority={safePage === 1 && index < 5} />
               </span>
-            </button>
+            </Link>
             <div className="rr-card-info">
               <h3>{product.title}</h3>
               <p className="rr-card-meta">{product.language} · {product.author}</p>
               <p className="rr-card-description">{product.shortDescription || "Publisher description not yet available."}</p>
               <div className="rr-card-footer">
                 <span className="rr-price">{formatMoney(product.priceMinor, product.currency)}</span>
-                <button type="button" className="rr-text-button" onClick={event => openBook(product, event.currentTarget.closest("article")!.querySelector(".rr-card-stage") as HTMLElement)}>Read more ↗</button>
+                <Link className="rr-text-button" href={`/${product.slug}`}>Read more ↗</Link>
                 <button type="button" className="rr-quick-add" onClick={() => addToCart(product)} disabled={product.availability !== "available"}>
                   <ShoppingBag size={14} aria-hidden="true" />{product.availability === "available" ? "Add to bag" : "Unavailable"}
                 </button>
@@ -396,19 +270,19 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
       {view === "list" && <div className="rr-card-list">
         {visible.map((product, index) => {
           const geo = geometryFor(product);
-          return <article className="rr-product-card rr-list-card" key={product.id} data-selected={flight?.product.id === product.id}>
-            <button type="button" className="rr-card-stage rr-slot-trigger" aria-label={`Preview ${product.title}`} aria-haspopup="dialog" title={product.title} onClick={event => openBook(product, event.currentTarget)}>
+          return <article className="rr-product-card rr-list-card" key={product.id}>
+            <Link className="rr-card-stage rr-slot-trigger" href={`/${product.slug}`} aria-label={`View ${product.title}`} title={product.title}>
               <span className="rr-mini-position" style={{ "--book-w": `${geo.width}px`, "--book-h": `${geo.height}px` } as CSSProperties}>
                 <BookSolid product={product} geo={geo} spine={spineColorOf(product)} priority={safePage === 1 && index < 6} />
               </span>
-            </button>
+            </Link>
             <div className="rr-card-info">
               <h3>{product.title}</h3>
               <p className="rr-card-meta">{product.language} · {product.author}</p>
               <p className="rr-card-description">{product.shortDescription || "Publisher description not yet available."}</p>
               <div className="rr-card-footer">
                 <span className="rr-price">{formatMoney(product.priceMinor, product.currency)}</span>
-                <button type="button" className="rr-text-button" onClick={event => openBook(product, event.currentTarget.closest("article")!.querySelector(".rr-card-stage") as HTMLElement)}>Read more ↗</button>
+                <Link className="rr-text-button" href={`/${product.slug}`}>Read more ↗</Link>
                 <button type="button" className="rr-quick-add" onClick={() => addToCart(product)} disabled={product.availability !== "available"}>
                   <ShoppingBag size={14} aria-hidden="true" />{product.availability === "available" ? "Add to bag" : "Unavailable"}
                 </button>
@@ -434,49 +308,5 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
       </div>
       <button className="icon-button" disabled={safePage === totalPages} onClick={() => { setPage(safePage + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Next page"><ArrowRight size={17} /></button>
     </nav>}
-
-    {mounted && flight && createPortal(<div className="rr-overlay" data-phase={phase} data-scene={sceneState}>
-      <button type="button" className="rr-backdrop" aria-label="Close preview" onClick={closeBook} tabIndex={-1} />
-      <div className="rr-dialog" role="dialog" aria-modal="true" aria-label={`Preview of ${flight.product.title}`}>
-        <div className="rr-stage" ref={stageRef}>
-          {sceneState !== "unavailable" && <BookDetailScene
-            product={flight.product}
-            opened={opened}
-            reducedMotion={reducedMotion}
-            onReady={() => setSceneState("ready")}
-            onUnavailable={() => setSceneState("unavailable")}
-          />}
-          {sceneState === "unavailable" && <div className="rr-stage-fallback"><Image src={flight.product.image} alt="" fill sizes="280px" style={{ objectFit: "contain" }} /></div>}
-        </div>
-        <div className="rr-details">
-          <button ref={closeRef} type="button" className="icon-button rr-close" onClick={closeBook} aria-label="Close preview"><X size={20} /></button>
-          <p className="rr-eyebrow">Magenta Press edition</p>
-          <h2 className="rr-detail-title">{flight.product.title}</h2>
-          <p className="rr-detail-meta">{flight.product.author} — {flight.product.language} · {flight.product.type === "physical_book" ? "Physical book" : flight.product.type}</p>
-          <p className="rr-detail-price">{formatMoney(flight.product.priceMinor, flight.product.currency)}</p>
-          <p className="rr-detail-description">{flight.product.shortDescription || "The publisher's full description for this edition is on its product page."}</p>
-          <div className="rr-detail-actions">
-            {sceneState !== "unavailable" && <button type="button" className="button rr-open-toggle" onClick={() => setOpened(value => !value)} aria-pressed={opened}>
-              <BookOpen size={16} aria-hidden="true" />{opened ? "Close the book" : "Open the book"}
-            </button>}
-            <button type="button" className="button rr-add-button" onClick={addSelectedBook} disabled={flight.product.availability !== "available"}>
-              <ShoppingBag size={15} aria-hidden="true" />{flight.product.availability === "available" ? "Add to cart" : "Unavailable"}
-            </button>
-          </div>
-          <Link className="rr-text-button" href={`/${flight.product.slug}`} onClick={() => setFlight(null)}>View full details ↗</Link>
-        </div>
-      </div>
-      <div
-        ref={transportRef}
-        className="rr-flight"
-        data-pose={flight.pose}
-        aria-hidden="true"
-        style={{ left: flight.rect.left, top: flight.rect.top, width: flight.rect.width, height: flight.rect.height }}
-      >
-        <div className="rr-flight-bob">
-          <BookSolid product={flight.product} geo={flight.geo} spine={flight.spine} />
-        </div>
-      </div>
-    </div>, document.body)}
   </div>;
 }

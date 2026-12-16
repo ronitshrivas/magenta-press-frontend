@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
 import { formatMoney } from "@/lib/commerce";
+import { imageUrl } from "@/lib/image-url";
 import { useStore } from "@/components/StoreProvider";
 import type { ProductSummary } from "@/types";
 
@@ -12,7 +13,7 @@ export function ProductCard({ product, priority = false }: { product: ProductSum
   const saved = wishlist.includes(product.id);
   return <article className="product-cell group">
     <Link href={`/${product.slug}`} className="product-image-wrap" aria-label={`View ${product.title}`}>
-      <Image src={product.image} alt={`${product.title} cover`} fill sizes="(max-width: 767px) 45vw, (max-width: 1100px) 30vw, 22vw" priority={priority} />
+      <Image src={imageUrl(product.image)} alt={`${product.title} cover`} fill sizes="(max-width: 767px) 45vw, (max-width: 1100px) 30vw, 22vw" priority={priority} />
       {product.availability !== "available" && <span className="badge absolute left-3 top-3 bg-paper">Unavailable</span>}
     </Link>
     <div className="flex min-h-[112px] flex-col">

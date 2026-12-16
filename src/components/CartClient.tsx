@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { calculateShipping, cartSubtotal, formatMoney, isServiceablePincode } from "@/lib/commerce";
+import { imageUrl } from "@/lib/image-url";
 
 export function CartClient() {
   const { cart, updateQuantity, removeFromCart, shipping, user } = useStore();
@@ -18,10 +19,10 @@ export function CartClient() {
     <p className="eyebrow muted">Your selection</p><h1 className="editorial-title mt-4 text-5xl md:text-6xl">Shopping cart</h1>
     <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_360px]">
       <div className="border-t border-line">
-        {cart.map(line => <article key={line.productId} className="grid grid-cols-[88px_1fr] gap-4 border-b border-line py-6 sm:grid-cols-[110px_1fr_auto] sm:gap-6">
-          <Link href={`/${line.slug}`} className="relative aspect-[4/5] bg-surface p-2"><Image src={line.image} alt={`${line.title} cover`} fill sizes="110px" className="object-contain p-2" /></Link>
+        {cart.map(line => <article key={line.bookId} className="grid grid-cols-[88px_1fr] gap-4 border-b border-line py-6 sm:grid-cols-[110px_1fr_auto] sm:gap-6">
+          <Link href={`/${line.slug}`} className="relative aspect-[4/5] bg-surface p-2"><Image src={imageUrl(line.image)} alt={`${line.title} cover`} fill sizes="110px" className="object-contain p-2" /></Link>
           <div><p className="text-[11px] uppercase tracking-wider muted">{line.language}</p><Link href={`/${line.slug}`} className="editorial-title mt-2 block text-2xl leading-tight hover:text-action">{line.title}</Link><p className="mt-2 text-sm muted">{line.author}</p><p className="mt-3 font-medium sm:hidden">{formatMoney(line.priceMinor)}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-3"><div className="flex h-11 items-center border border-line"><button className="grid h-full w-10 place-items-center hover:bg-surface" onClick={() => updateQuantity(line.productId, line.quantity - 1)} aria-label={`Decrease ${line.title} quantity`}><Minus size={14} /></button><output className="w-8 text-center text-sm">{line.quantity}</output><button className="grid h-full w-10 place-items-center hover:bg-surface" onClick={() => updateQuantity(line.productId, line.quantity + 1)} disabled={line.quantity >= 10} aria-label={`Increase ${line.title} quantity`}><Plus size={14} /></button></div><button className="flex min-h-11 items-center gap-2 text-xs muted hover:text-[var(--error)]" onClick={() => removeFromCart(line.productId)}><Trash2 size={14} />Remove</button></div>
+            <div className="mt-4 flex flex-wrap items-center gap-3"><div className="flex h-11 items-center border border-line"><button className="grid h-full w-10 place-items-center hover:bg-surface" onClick={() => void updateQuantity(line.bookId, line.quantity - 1)} aria-label={`Decrease ${line.title} quantity`}><Minus size={14} /></button><output className="w-8 text-center text-sm">{line.quantity}</output><button className="grid h-full w-10 place-items-center hover:bg-surface" onClick={() => void updateQuantity(line.bookId, line.quantity + 1)} disabled={line.quantity >= 10} aria-label={`Increase ${line.title} quantity`}><Plus size={14} /></button></div><button className="flex min-h-11 items-center gap-2 text-xs muted hover:text-[var(--error)]" onClick={() => void removeFromCart(line.bookId)}><Trash2 size={14} />Remove</button></div>
           </div>
           <div className="col-start-2 text-right sm:col-start-auto"><p className="font-medium">{formatMoney(line.priceMinor * line.quantity)}</p>{line.quantity > 1 && <p className="mt-1 text-xs muted">{formatMoney(line.priceMinor)} each</p>}</div>
         </article>)}

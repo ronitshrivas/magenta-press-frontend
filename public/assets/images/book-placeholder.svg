@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="Book cover placeholder">
+  <rect width="600" height="800" fill="#f4efe9"/>
+  <rect x="90" y="74" width="420" height="652" rx="8" fill="#7b193d"/>
+  <path d="M145 74h32v652h-32z" fill="#59112d"/>
+  <path d="M215 330h220v5H215zm0 20h170v5H215z" fill="#ead7ce" opacity=".8"/>
+  <path d="M245 255h160v4H245z" fill="#d6aab8"/>
+  <circle cx="325" cy="480" r="42" fill="none" stroke="#d6aab8" stroke-width="3"/>
+  <path d="M300 480h50m-25-25v50" stroke="#d6aab8" stroke-width="3"/>
+  <text x="300" y="620" text-anchor="middle" fill="#ead7ce" font-family="Georgia,serif" font-size="24" letter-spacing="2">MAGENTAPRESS</text>
+</svg>

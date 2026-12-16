@@ -1,22 +1,95 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Save } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import type { ContentPage } from "@/types";
 
 export function AdminContent({ initialPages }: { initialPages: ContentPage[] }) {
-  const { cms, products, pageOverrides, enquiries, saveCms, savePage, resolveEnquiry, notify } = useStore();
+  const { cms, products, pageOverrides, enquiries, capabilities, saveCms, savePage, resolveEnquiry, refreshAdminEnquiries, notify } = useStore();
   const [draftCms, setDraftCms] = useState(cms);
+  const [pages, setPages] = useState(initialPages);
   const [slug, setSlug] = useState(initialPages[0]?.slug || "about");
-  const source = pageOverrides[slug] || initialPages.find(page => page.slug === slug) || { slug, title: "", content: "", shortDescription: "", sourceUrl: "" };
+  const blank = (value: string): ContentPage => ({ slug: value, title: "", content: "", shortDescription: "", sourceUrl: "" });
+  const source = pageOverrides[slug] || pages.find(page => page.slug === slug) || blank(slug);
   const [pageDraft, setPageDraft] = useState(source);
   const [busy, setBusy] = useState(false);
-  const choosePage = (next: string) => { setSlug(next); setPageDraft(pageOverrides[next] || initialPages.find(page => page.slug === next) || { slug: next, title: "", content: "", shortDescription: "", sourceUrl: "" }); };
+  const choosePage = (next: string) => { setSlug(next); setPageDraft(pageOverrides[next] || pages.find(page => page.slug === next) || blank(next)); };
   const run = async (operation: () => Promise<void>) => { setBusy(true); try { await operation(); } catch (error) { notify(error instanceof Error ? error.message : "Content save failed", "error"); } finally { setBusy(false); } };
-  return <section><p className="eyebrow muted">Content management</p><h2 className="editorial-title mt-3 text-4xl">Homepage & pages</h2>
-    <div className="mt-8 border-y border-line py-7"><h3 className="editorial-title text-3xl">Homepage</h3><div className="mt-5 grid gap-4 sm:grid-cols-2"><label className="sm:col-span-2"><span className="label">Announcement</span><input className="input" value={draftCms.announcement} onChange={event => setDraftCms({ ...draftCms, announcement: event.target.value })} /></label><label><span className="label">Hero eyebrow</span><input className="input" value={draftCms.heroEyebrow} onChange={event => setDraftCms({ ...draftCms, heroEyebrow: event.target.value })} /></label><label><span className="label">Hero title</span><input className="input" value={draftCms.heroTitle} onChange={event => setDraftCms({ ...draftCms, heroTitle: event.target.value })} /></label><label className="sm:col-span-2"><span className="label">Hero body</span><textarea className="input min-h-24 py-3" value={draftCms.heroBody} onChange={event => setDraftCms({ ...draftCms, heroBody: event.target.value })} /></label></div><fieldset className="mt-5"><legend className="label">Featured titles (up to eight)</legend><div className="grid max-h-64 gap-1 overflow-auto border border-line p-3 sm:grid-cols-2">{products.map(product => <label key={product.id} className="flex min-h-11 cursor-pointer items-center gap-3 px-2 text-xs hover:bg-surface"><input type="checkbox" checked={draftCms.featuredProductIds.includes(product.id)} disabled={!draftCms.featuredProductIds.includes(product.id) && draftCms.featuredProductIds.length >= 8} onChange={() => setDraftCms({ ...draftCms, featuredProductIds: draftCms.featuredProductIds.includes(product.id) ? draftCms.featuredProductIds.filter(id => id !== product.id) : [...draftCms.featuredProductIds, product.id] })} />{product.title}</label>)}</div></fieldset><button className="button button-primary mt-5" disabled={busy} onClick={() => void run(() => saveCms(draftCms))}><Save size={15} />Save homepage</button></div>
-    <div className="border-b border-line py-7"><h3 className="editorial-title text-3xl">Information pages</h3><label className="mt-5 block max-w-sm"><span className="label">Page</span><select className="input" value={slug} onChange={event => choosePage(event.target.value)}>{initialPages.map(page => <option key={page.slug} value={page.slug}>{page.title}</option>)}</select></label><div className="mt-4 grid gap-4"><label><span className="label">Title</span><input className="input" value={pageDraft.title} onChange={event => setPageDraft({ ...pageDraft, title: event.target.value })} /></label><label><span className="label">Short description</span><textarea className="input min-h-20 py-3" value={pageDraft.shortDescription} onChange={event => setPageDraft({ ...pageDraft, shortDescription: event.target.value })} /></label><label><span className="label">Content (plain text; blank lines create paragraphs)</span><textarea className="input min-h-72 py-3 font-mono text-sm" value={pageDraft.content} onChange={event => setPageDraft({ ...pageDraft, content: event.target.value })} /></label></div><button className="button button-primary mt-5" disabled={busy || !pageDraft.title.trim()} onClick={() => void run(() => savePage(pageDraft))}><Save size={15} />Save page</button></div>
-    <div className="py-7"><h3 className="editorial-title text-3xl">Enquiries</h3><div className="mt-5 divide-y divide-line border-y border-line">{enquiries.map(enquiry => <article key={enquiry.id} className="py-5"><div className="flex flex-wrap justify-between gap-3"><div><p className="font-medium">{enquiry.topic} · {enquiry.name}</p><p className="text-xs muted">{enquiry.email}{enquiry.phone && ` · ${enquiry.phone}`}</p></div><button className="button button-secondary px-3 py-2 text-xs" disabled={enquiry.status === "resolved"} onClick={() => resolveEnquiry(enquiry.id)}><Check size={14} />{enquiry.status === "resolved" ? "Resolved" : "Mark resolved"}</button></div><p className="mt-3 whitespace-pre-wrap text-sm muted">{enquiry.message}</p></article>)}{!enquiries.length && <p className="py-8 text-sm muted">No enquiries in the current preview view. Firebase submissions are managed through the authorized enquiry function.</p>}</div></div>
-  </section>;
+  const canSeeEnquiries = capabilities.includes("customers");
+  useEffect(() => { if (canSeeEnquiries) void refreshAdminEnquiries().catch(() => undefined); }, [canSeeEnquiries, refreshAdminEnquiries]);
+  const persistPage = async () => {
+    await savePage(pageDraft);
+    setPages(current => current.some(page => page.slug === pageDraft.slug) ? current : [...current, pageDraft]);
+  };
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="a-eyebrow">Content management</p>
+        <h2 className="a-title mt-1 text-2xl">Homepage & pages</h2>
+      </div>
+
+      <section className="a-card p-5 sm:p-6">
+        <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">Homepage</h3>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="sm:col-span-2"><span className="a-label">Announcement</span><input className="a-input" value={draftCms.announcement} onChange={event => setDraftCms({ ...draftCms, announcement: event.target.value })} /></label>
+          <label><span className="a-label">Hero eyebrow</span><input className="a-input" value={draftCms.heroEyebrow} onChange={event => setDraftCms({ ...draftCms, heroEyebrow: event.target.value })} /></label>
+          <label><span className="a-label">Hero title</span><input className="a-input" value={draftCms.heroTitle} onChange={event => setDraftCms({ ...draftCms, heroTitle: event.target.value })} /></label>
+          <label className="sm:col-span-2"><span className="a-label">Hero body</span><textarea className="a-input min-h-24" value={draftCms.heroBody} onChange={event => setDraftCms({ ...draftCms, heroBody: event.target.value })} /></label>
+        </div>
+        <fieldset className="mt-4">
+          <legend className="a-label">Featured titles (up to eight)</legend>
+          <div className="grid max-h-64 gap-0.5 overflow-auto rounded-md border border-slate-200 p-2 dark:border-slate-700 sm:grid-cols-2">
+            {products.map(product => (
+              <label key={product.id} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded px-2 text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60">
+                <input
+                  type="checkbox"
+                  checked={draftCms.featuredProductIds.includes(product.id)}
+                  disabled={!draftCms.featuredProductIds.includes(product.id) && draftCms.featuredProductIds.length >= 8}
+                  onChange={() => setDraftCms({ ...draftCms, featuredProductIds: draftCms.featuredProductIds.includes(product.id) ? draftCms.featuredProductIds.filter(id => id !== product.id) : [...draftCms.featuredProductIds, product.id] })}
+                />
+                {product.title}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <button className="a-btn a-btn-rose mt-5" disabled={busy} onClick={() => void run(() => saveCms(draftCms))}><Save size={15} />Save homepage</button>
+      </section>
+
+      <section className="a-card p-5 sm:p-6">
+        <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">Information pages</h3>
+        <label className="mt-4 block max-w-sm"><span className="a-label">Page</span><select className="a-input" value={slug} onChange={event => choosePage(event.target.value)}>{pages.map(page => <option key={page.slug} value={page.slug}>{page.title}</option>)}</select></label>
+        <div className="mt-4 grid gap-4">
+          <label><span className="a-label">Title</span><input className="a-input" value={pageDraft.title} onChange={event => setPageDraft({ ...pageDraft, title: event.target.value })} /></label>
+          <label><span className="a-label">Short description</span><textarea className="a-input min-h-20" value={pageDraft.shortDescription} onChange={event => setPageDraft({ ...pageDraft, shortDescription: event.target.value })} /></label>
+          <label><span className="a-label">Content (plain text; blank lines create paragraphs)</span><textarea className="a-input min-h-72 font-mono" value={pageDraft.content} onChange={event => setPageDraft({ ...pageDraft, content: event.target.value })} /></label>
+        </div>
+        <button className="a-btn a-btn-rose mt-5" disabled={busy || !pageDraft.title.trim()} onClick={() => void run(persistPage)}><Save size={15} />Save page</button>
+      </section>
+
+      <section className="a-card">
+        <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">Enquiries</h3>
+        </div>
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          {canSeeEnquiries && enquiries.map(enquiry => (
+            <article key={enquiry.id} className="px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-slate-900 dark:text-slate-100">{enquiry.topic} · {enquiry.name}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{enquiry.email}{enquiry.phone && ` · ${enquiry.phone}`}</p>
+                </div>
+                <button className="a-btn a-btn-outline" disabled={enquiry.status === "resolved"} onClick={() => void resolveEnquiry(enquiry.id).catch(error => notify(error instanceof Error ? error.message : "Could not resolve the enquiry", "error"))}>
+                  <Check size={14} />{enquiry.status === "resolved" ? "Resolved" : "Mark resolved"}
+                </button>
+              </div>
+              <p className="mt-2.5 whitespace-pre-wrap text-[13px] text-slate-600 dark:text-slate-300">{enquiry.message}</p>
+            </article>
+          ))}
+          {canSeeEnquiries && !enquiries.length && <p className="px-5 py-10 text-center text-xs text-slate-500 dark:text-slate-400">No enquiries yet. Storefront submissions appear here in real time.</p>}
+          {!canSeeEnquiries && <p className="px-5 py-10 text-center text-xs text-slate-500 dark:text-slate-400">Enquiries require the customers capability.</p>}
+        </div>
+      </section>
+    </div>
+  );
 }
