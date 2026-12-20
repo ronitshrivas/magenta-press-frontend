@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Boxes, ChevronRight, ExternalLink, FileText, LayoutGrid, Menu, Moon, Package, Search, Settings, ShoppingBag, Sun, Tags, Users, X } from "lucide-react";
+import { BarChart3, Boxes, ChevronRight, ExternalLink, FileText, LayoutGrid, Mail, Menu, Moon, Package, Search, Settings, ShoppingBag, Sun, Tags, Users, X } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { BookLoader } from "@/components/BookLoader";
 import { AdminCommandPalette } from "@/components/AdminCommandPalette";
 import type { AdminCapability } from "@/types";
 
@@ -26,7 +27,9 @@ const navGroups: { heading: string; items: { href: string; label: string; icon: 
     heading: "Customers & Storefront",
     items: [
       { href: "/admin/customers", label: "Customers & Roles", icon: Users, capability: "customers" },
+      { href: "/admin/newsletter", label: "Newsletter subscribers", icon: Mail, capability: "customers" },
       { href: "/admin/content", label: "Homepage & Pages", icon: FileText, capability: "content" },
+      { href: "/admin/news", label: "News & Stories", icon: FileText, capability: "content" },
     ],
   },
   {
@@ -42,8 +45,10 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/admin\/products/, "Products"],
   [/^\/admin\/categories/, "Categories"],
   [/^\/admin\/customers/, "Customers & Roles"],
+  [/^\/admin\/newsletter/, "Newsletter subscribers"],
   [/^\/admin\/inventory/, "Inventory"],
   [/^\/admin\/content/, "Homepage & Pages"],
+  [/^\/admin\/news/, "News & Stories"],
   [/^\/admin\/settings/, "Shipping & Settings"],
 ];
 
@@ -90,8 +95,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     return (
       <div className="admin-console flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="w-64 space-y-3">
-          <div className="h-8 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
-          <div className="h-40 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+          <div className="flex min-h-40 items-center justify-center rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"><BookLoader size="lg" label="Loading admin panel" /></div>
         </div>
       </div>
     );

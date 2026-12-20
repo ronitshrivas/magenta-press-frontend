@@ -10,7 +10,7 @@ import { useStore } from "@/components/StoreProvider";
 
 const navigation = [
   { href: "/shop/books", label: "Books" },
-  { href: "/testimonials", label: "Testimonials" },
+  { href: "/news", label: "News" },
   { href: "/enquiry", label: "Enquiry" },
   { href: "/page/about", label: "About Us" }
 ];

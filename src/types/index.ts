@@ -42,6 +42,7 @@ export interface Product {
   trackInventory: boolean;
   shippingNote: string;
   image: string;
+  backImage?: string;
   images: string[];
   editions: Edition[];
   featured: boolean;
@@ -54,8 +55,26 @@ export interface Product {
 }
 
 export interface ProductSummary extends Pick<Product,
-  "id" | "slug" | "title" | "author" | "shortDescription" | "language" | "image" | "price" | "priceMinor" |
+  "id" | "slug" | "title" | "author" | "shortDescription" | "language" | "image" | "backImage" | "price" | "priceMinor" |
   "currency" | "availability" | "stock" | "trackInventory" | "category" | "series" | "featured" | "type" | "status"> {}
+
+export interface NewsPostSummary {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  coverImage: string;
+  author: string;
+  tags: string[];
+  status: ProductStatus;
+  publishedAt: string | null;
+}
+
+export interface NewsPost extends NewsPostSummary {
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface CartLine {
   bookId: string;

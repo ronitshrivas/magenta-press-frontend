@@ -3,7 +3,7 @@ import "server-only";
 import rawProducts from "../../../research/data/products.json";
 import rawCategories from "../../../research/data/categories.json";
 import rawPages from "../../../research/data/pages.json";
-import type { Category, CmsSettings, ContentPage, PagedResult, Product, ProductSummary } from "@/types";
+import type { Category, CmsSettings, ContentPage, NewsPost, NewsPostSummary, PagedResult, Product, ProductSummary } from "@/types";
 import { toSummary } from "@/lib/commerce";
 import { backendPublicFetch } from "@/lib/server/backend";
 import { defaultCms } from "@/lib/defaults";
@@ -96,5 +96,17 @@ export async function getCms(): Promise<CmsSettings> {
   } catch (error) {
     warn("cms", error);
     return defaultCms;
+  }
+}
+
+export async function getNewsPosts(page = 1, pageSize = 12): Promise<PagedResult<NewsPostSummary>> {
+  return backendPublicFetch<PagedResult<NewsPostSummary>>(`news?page=${page}&pageSize=${pageSize}`);
+}
+
+export async function getNewsPost(slug: string): Promise<NewsPost | null> {
+  try {
+    return await backendPublicFetch<NewsPost>(`news/${encodeURIComponent(slug)}`);
+  } catch {
+    return null;
   }
 }

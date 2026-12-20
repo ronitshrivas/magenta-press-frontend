@@ -23,6 +23,7 @@ type BookRig = {
   root: THREE.Group;
   hinge: THREE.Group;
   coverMaterial: THREE.MeshBasicMaterial;
+  backCoverMaterial: THREE.MeshBasicMaterial;
   leftPage: THREE.MeshBasicMaterial;
   rightPage: THREE.MeshBasicMaterial;
   openAmount: number;
@@ -130,7 +131,7 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
       root.add(hinge);
       scene.add(root);
 
-      return { root, hinge, coverMaterial, leftPage, rightPage, openAmount: 0, flipSpin: 0 };
+      return { root, hinge, coverMaterial, backCoverMaterial, leftPage, rightPage, openAmount: 0, flipSpin: 0 };
     });
     rigsRef.current = rigs;
 
@@ -158,6 +159,24 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
         rigs[index].coverMaterial.map = texture;
         rigs[index].coverMaterial.color.set(0xffffff);
         rigs[index].coverMaterial.needsUpdate = true;
+        const applyBackCover = (backTexture: THREE.Texture, mirror: boolean) => {
+          if (disposed) { backTexture.dispose(); return; }
+          backTexture.colorSpace = THREE.SRGBColorSpace;
+          backTexture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+          if (mirror) {
+            backTexture.wrapS = THREE.RepeatWrapping;
+            backTexture.repeat.x = -1;
+            backTexture.offset.x = 1;
+          }
+          rigs[index].backCoverMaterial.map = backTexture;
+          rigs[index].backCoverMaterial.color.set(0xffffff);
+          rigs[index].backCoverMaterial.needsUpdate = true;
+        };
+        if (product.backImage) {
+          loader.load(imageUrl(product.backImage), backTexture => applyBackCover(backTexture, false));
+        } else {
+          applyBackCover(texture.clone(), true);
+        }
         if (latest.current.active === index) latest.current.onReady();
         processCoverQueue();
       }, undefined, () => {
@@ -230,7 +249,7 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
       const totalY = event.clientY - pointerDown.y;
       if (Math.abs(totalX) + Math.abs(totalY) > 7) pointerDown.dragged = true;
       if (pointerDown.dragged && (event.pointerType === "mouse" || Math.abs(totalX) > Math.abs(totalY))) {
-        dragRotation = THREE.MathUtils.clamp(dragRotation + (event.clientX - pointerDown.lastX) * 0.006, -0.75, 0.75);
+        dragRotation += (event.clientX - pointerDown.lastX) * 0.009;
       }
       pointerDown.lastX = event.clientX;
       pointerDown.lastY = event.clientY;

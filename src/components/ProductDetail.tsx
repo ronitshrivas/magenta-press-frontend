@@ -13,6 +13,7 @@ import type { Product, ProductSummary } from "@/types";
 export function ProductDetail({ product, related }: { product: Product; related: ProductSummary[] }) {
   const { addToCart, toggleWishlist, wishlist, user } = useStore();
   const [quantity, setQuantity] = useState(1);
+  const [backFace, setBackFace] = useState(false);
   const [tab, setTab] = useState<"description" | "details" | "delivery">("description");
   const wished = wishlist.includes(product.id);
   const available = product.availability === "available";
@@ -21,7 +22,7 @@ export function ProductDetail({ product, related }: { product: Product; related:
     <div className="shell py-8 md:py-14">
       <nav className="mb-8 flex flex-wrap items-center gap-2 text-xs muted" aria-label="Breadcrumb"><Link href="/">Home</Link><span>/</span><Link href={`/shop/${product.category}`}>{product.category}</Link><span>/</span><span aria-current="page" className="max-w-[50vw] truncate text-ink">{product.title}</span></nav>
       <div className="grid gap-10 md:grid-cols-12 lg:gap-16">
-        <div className="md:col-span-6 lg:col-span-5"><div className="border border-line bg-surface p-8 sm:p-14 md:sticky md:top-32"><div className="relative aspect-[4/5]"><Image src={imageUrl(product.image)} alt={`${product.title} book cover`} fill priority sizes="(max-width: 768px) 85vw, 40vw" className="object-contain" /></div></div><p className="mt-3 text-center text-[11px] muted">Cover image from the verified MagentaPress catalogue.</p></div>
+        <div className="md:col-span-6 lg:col-span-5"><div className="border border-line bg-surface p-8 sm:p-14 md:sticky md:top-32"><div className="relative aspect-[4/5]"><Image src={imageUrl(backFace && product.backImage ? product.backImage : product.image)} alt={`${product.title} ${backFace ? "back cover" : "front cover"}`} fill priority sizes="(max-width: 768px) 85vw, 40vw" className="object-contain transition-opacity" /></div>{product.backImage && <div className="mt-5 flex justify-center gap-2" aria-label="Choose cover side">{([false, true] as const).map(isBack => <button key={String(isBack)} type="button" aria-pressed={backFace === isBack} onClick={() => setBackFace(isBack)} className={`min-h-10 border px-4 text-xs ${backFace === isBack ? "border-ink text-ink" : "border-line muted"}`}>{isBack ? "Back cover" : "Front cover"}</button>)}</div>}</div><p className="mt-3 text-center text-[11px] muted">{backFace ? "Back cover" : "Front cover"} of this edition.</p></div>
         <div className="md:col-span-6 lg:col-span-7">
           <p className="eyebrow text-action">{product.collection} · {product.language}</p>
           <h1 className="editorial-title mt-5 text-4xl sm:text-5xl lg:text-6xl">{product.title}</h1>

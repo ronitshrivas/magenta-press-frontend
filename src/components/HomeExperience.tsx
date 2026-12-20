@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useMemo } from "react";
 import { ArrowRight } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { LivingCollectionHero } from "@/components/LivingCollectionHero";
-import { ProductCard } from "@/components/ProductCard";
+import { ReadingRoom } from "@/components/ReadingRoom";
+import { imageUrl } from "@/lib/image-url";
+import type { NewsPostSummary } from "@/types";
 
-export function HomeExperience() {
+export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
   const { products, cms } = useStore();
   const featured = useMemo(() => cms.featuredProductIds
     .map(id => products.find(product => product.id === id))
@@ -24,11 +27,21 @@ export function HomeExperience() {
   return <>
     <LivingCollectionHero products={heroBooks} cms={cms} />
 
-    <section className="section-space">
-      <div className="shell">
-        <div className="mb-9"><p className="eyebrow muted">Recently added to the catalogue</p><h2 className="editorial-title mt-3 text-4xl md:text-5xl">New on the shelf</h2></div>
-        <div className="grid grid-cols-2 border-l border-t border-line md:grid-cols-4">{latest.map(product => <ProductCard key={product.id} product={product} />)}</div>
-      </div>
+    <section className="border-y border-line bg-[#f5efe3]">
+      <div className="shell py-10 md:py-14"><ReadingRoom shelfOnly initialSort="newest" /></div>
+    </section>
+
+    <section className="shell section-space">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow muted">From MagentaPress</p><h2 className="editorial-title mt-3 text-4xl md:text-5xl">News & stories</h2></div></div>
+      {news.length ? <div className="grid gap-6 border-t border-line pt-7 md:grid-cols-3">{news.map(post => <article key={post.id} className="group min-w-0">
+        <Link href={`/news/${post.slug}`} className="block">{post.coverImage && <div className="relative mb-4 aspect-[16/10] overflow-hidden bg-surface"><Image src={imageUrl(post.coverImage)} alt="" fill sizes="(max-width: 768px) 100vw, 33vw" unoptimized={post.coverImage.startsWith("/uploads/")} className="object-cover transition-transform duration-500 group-hover:scale-[1.025]" /></div>}
+          <div className="flex flex-wrap gap-2">{post.tags.slice(0, 2).map(tag => <span key={tag} className="eyebrow text-[10px] muted">{tag}</span>)}</div>
+          <h3 className="editorial-title mt-3 text-2xl group-hover:text-action">{post.title}</h3>
+          {post.excerpt && <p className="mt-3 line-clamp-3 text-sm leading-6 muted">{post.excerpt}</p>}
+          <p className="mt-4 text-xs muted">{post.author}{post.publishedAt ? ` · ${new Date(post.publishedAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}</p>
+        </Link>
+      </article>)}</div> : <p className="border-t border-line py-6 text-sm muted">No stories have been published yet.</p>}
+      <div className="mt-6 flex justify-end"><Link href="/news" className="button button-secondary">View all news<ArrowRight size={16} /></Link></div>
     </section>
 
     <section className="border-y border-line bg-surface">

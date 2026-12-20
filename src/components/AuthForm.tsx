@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowRight } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { BookLoader } from "@/components/BookLoader";
 
 const loginSchema = z.object({ email: z.string().email("Enter a valid email address."), password: z.string().min(8, "Password must contain at least 8 characters.") });
 const registerSchema = loginSchema.extend({ name: z.string().trim().min(2, "Enter your name."), confirm: z.string() }).refine(data => data.password === data.confirm, { message: "Passwords do not match.", path: ["confirm"] });
@@ -43,7 +44,7 @@ export function AuthForm({ mode, next = "/account" }: { mode: "login" | "registe
         <label className="block"><span className="label">Email</span><input {...register("email")} type="email" className="input" autoComplete="email" inputMode="email" /><span className="field-error">{errors.email?.message}</span></label>
         <label className="block"><span className="label">Password</span><input {...register("password")} type="password" className="input" autoComplete={isRegister ? "new-password" : "current-password"} /><span className="field-error">{errors.password?.message}</span></label>
         {isRegister && <label className="block"><span className="label">Confirm password</span><input {...register("confirm")} type="password" className="input" autoComplete="new-password" /><span className="field-error">{errors.confirm?.message}</span></label>}
-        <button className="button button-primary w-full" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}<ArrowRight size={16} /></button>
+        <button className="button button-primary w-full" disabled={busy}>{busy && <BookLoader size="sm" label="Signing in" />}{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}{!busy && <ArrowRight size={16} />}</button>
       </form>
       <div className="mt-7 space-y-2 text-center text-sm muted">
         {mode === "login" && <p>New to MagentaPress? <Link href={`/register?next=${encodeURIComponent(destination)}`} className="text-action">Create an account</Link></p>}

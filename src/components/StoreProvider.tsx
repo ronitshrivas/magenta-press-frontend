@@ -450,9 +450,8 @@ export function StoreProvider({
   };
 
   const subscribe = async (email: string) => {
-    // The API has no newsletter list; subscriptions are recorded as enquiries so the team sees them.
-    await api.post("enquiries", { name: "Newsletter subscriber", email, topic: "Newsletter subscription", message: "Please add this address to the MagentaPress letter." });
-    notify("Subscription confirmed", "info");
+    const result = await api.post<{ subscribed: boolean; alreadySubscribed: boolean; message: string }>("newsletter/subscribe", { email: email.trim(), source: "footer" });
+    notify(result.message || (result.alreadySubscribed ? "You are already subscribed." : "Subscription confirmed."), "success");
   };
 
   return <StoreContext.Provider value={{

@@ -9,6 +9,7 @@ import { CategoryDonutChart, RevenueOrdersBarChart, VisitorsAreaChart, type Tren
 import { formatMoney } from "@/lib/commerce";
 import type { Order } from "@/types";
 import { api } from "@/lib/api";
+import { BookLoader } from "@/components/BookLoader";
 
 type TimeframeKey = "today" | "7d" | "30d" | "90d" | "12m";
 
@@ -149,23 +150,23 @@ export default function AdminDashboard() {
   const totalVisitors = visitorSummary?.uniqueVisitors ?? 0;
   const totalPageViews = visitorSummary?.totalVisits ?? 0;
 
-  const kpis: { label: string; value: string; delta?: string | null; corner?: string; sub: ReactNode }[] = [
+  const kpis: { label: string; value: ReactNode; delta?: string | null; corner?: string; sub: ReactNode }[] = [
     {
       label: "Verified paid revenue",
-      value: loading ? "—" : formatMoney(revenue),
+      value: loading ? <BookLoader size="sm" label="Loading revenue" /> : formatMoney(revenue),
       delta: revenueDelta,
       sub: `Avg. order value ${formatMoney(avgOrderValue)}`,
     },
     {
       label: `Orders · ${tf.label.toLowerCase()}`,
-      value: loading ? "—" : String(periodOrders.length),
+      value: loading ? <BookLoader size="sm" label="Loading orders" /> : String(periodOrders.length),
       delta: ordersDelta,
       sub: <Link href="/admin/orders" className="font-medium text-rose-800 hover:underline dark:text-rose-400">{awaitingFulfilment} awaiting fulfilment</Link>,
     },
     {
       label: "Storefront visitors",
-      value: visitorsLoading ? "—" : totalVisitors.toLocaleString("en-IN"),
-      sub: `${visitorsLoading ? "—" : totalPageViews.toLocaleString("en-IN")} page views · ${visitorSummary?.uniqueVisitorsToday.toLocaleString("en-IN") ?? "—"} unique today`,
+      value: visitorsLoading ? <BookLoader size="sm" label="Loading visitor count" /> : totalVisitors.toLocaleString("en-IN"),
+      sub: visitorsLoading ? <span className="inline-flex items-center gap-2"><BookLoader size="sm" label="Loading page views" />Loading visitor activity…</span> : `${totalPageViews.toLocaleString("en-IN")} page views · ${visitorSummary?.uniqueVisitorsToday.toLocaleString("en-IN") ?? "—"} unique today`,
     },
     {
       label: "Verified product records",

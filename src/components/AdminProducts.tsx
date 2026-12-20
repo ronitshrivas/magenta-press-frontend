@@ -5,6 +5,7 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
 import { formatMoney, searchProducts, toSummary } from "@/lib/commerce";
 import { imageUrl } from "@/lib/image-url";
@@ -82,7 +83,7 @@ export function AdminProducts() {
             placeholder="Find by title, author or ID"
           />
         </div>
-        <span className="hidden whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 sm:inline">{loading ? "Loading…" : `${visible.length} records`}</span>
+        <span className="hidden items-center gap-2 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 sm:inline-flex">{loading ? <><BookLoader size="sm" label="Loading products" />Loading…</> : `${visible.length} records`}</span>
       </div>
 
       <div className="a-card overflow-x-auto">
@@ -91,6 +92,7 @@ export function AdminProducts() {
             <tr><th className="px-4">Product</th><th>Language</th><th className="text-right">Price</th><th>Availability</th><th>Status</th><th>Inventory</th><th className="px-4 text-right"><span className="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
+            {loading && <tr><td colSpan={7} className="py-10"><div className="flex items-center justify-center gap-3 text-xs text-slate-500"><BookLoader size="sm" label="Loading products" />Loading products…</div></td></tr>}
             {visible.map(product => (
               <tr key={product.id}>
                 <td className="px-4">
@@ -160,6 +162,7 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const backFileInput = useRef<HTMLInputElement>(null);
   const { notify } = useStore();
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -167,7 +170,8 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
   }, []);
   const set = <K extends keyof Product>(key: K, value: Product[K]) => setProduct(current => ({ ...current, [key]: value }));
   const validImage = !product.image || /^(https:\/\/|\/)[^\s]+$/.test(product.image) || product.image.startsWith("data:image/");
-  const uploadImage = async (file?: File) => {
+  const validBackImage = !product.backImage || /^(https:\/\/|\/)[^\s]+$/.test(product.backImage);
+  const uploadImage = async (file?: File, side: "front" | "back" = "front") => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) { notify("Choose an image smaller than 5 MB.", "error"); return; }
     if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) { notify("Choose a JPEG, PNG, WebP, or GIF image.", "error"); return; }
@@ -176,18 +180,19 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
       const optimized = await optimizeCoverImage(file);
       const uploaded = await api.upload<{ url: string }>("admin/uploads", optimized);
       if (!uploaded.url.startsWith("/uploads/")) throw new Error("The backend returned an invalid image path.");
-      setProduct(current => ({ ...current, image: uploaded.url, images: [uploaded.url] }));
-      notify(optimized.size < file.size ? `Image optimized to ${Math.ceil(optimized.size / 1024)} KB and uploaded` : "Product image uploaded");
+      setProduct(current => side === "front" ? ({ ...current, image: uploaded.url, images: [uploaded.url] }) : ({ ...current, backImage: uploaded.url }));
+      notify(`${side === "front" ? "Front cover" : "Back cover"} image uploaded`);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Image upload failed", "error");
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";
+      if (backFileInput.current) backFileInput.current.value = "";
     }
   };
   const save = async () => {
     const amount = Number(price);
-    if (!product.title.trim() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(product.slug) || !product.author.trim() || !Number.isFinite(amount) || amount < 0 || !product.image || !validImage) { notify("Title, hyphenated slug, author, valid price and an image path or URL are required.", "error"); return; }
+    if (!product.title.trim() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(product.slug) || !product.author.trim() || !Number.isFinite(amount) || amount < 0 || !product.image || !validImage || !validBackImage) { notify("Title, hyphenated slug, author, valid price, and valid image paths or URLs are required.", "error"); return; }
     setBusy(true);
     try { await onSave({ ...product, title: product.title.trim(), slug: product.slug.trim(), priceMinor: Math.round(amount * 100), price: amount, categoryPath: [product.category], searchText: [product.title, product.author, product.language, product.series, product.isbn10, product.isbn13, product.sku].filter(Boolean).join(" ").toLowerCase(), images: product.images.length ? product.images : [product.image] }); } catch (error) { notify(error instanceof Error ? error.message : "Save failed", "error"); } finally { setBusy(false); }
   };
@@ -224,12 +229,12 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
             <label className="min-w-0 sm:col-span-2"><span className="a-label">Short description</span><textarea className="a-input min-h-20" value={product.shortDescription} onChange={event => set("shortDescription", event.target.value)} /></label>
             <label className="min-w-0 sm:col-span-2"><span className="a-label">Full description</span><textarea className="a-input min-h-32" value={product.description} onChange={event => set("description", event.target.value)} /></label>
             <div className="min-w-0 rounded-md border border-slate-200 p-4 dark:border-slate-700 sm:col-span-2">
-              <span className="a-label">Product image *</span>
+              <span className="a-label">Book cover images</span>
               <div className="flex flex-wrap items-center gap-5">
                 {product.image && validImage && <span className="relative h-32 w-24 rounded border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"><Image src={imageUrl(product.image)} alt="Product preview" fill unoptimized className="object-contain" /></span>}
                 <div className="min-w-0 flex-1">
                   <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={event => void uploadImage(event.target.files?.[0])} />
-                  <button type="button" className="a-btn a-btn-outline mb-3" disabled={uploading} onClick={() => fileInput.current?.click()}>{uploading ? "Optimizing and uploading…" : "Upload image"}</button>
+                  <button type="button" className="a-btn a-btn-outline mb-3" disabled={uploading} onClick={() => fileInput.current?.click()}>{uploading && <BookLoader size="sm" label="Uploading front cover" />}{uploading ? "Optimizing and uploading…" : "Upload image"}</button>
                   <p className="mb-3 text-[11px] text-slate-500 dark:text-slate-400">JPEG, PNG, WebP, or GIF · maximum 5 MB. Large covers are resized and compressed before upload.</p>
                   <input
                     className="a-input font-mono text-xs"
@@ -241,6 +246,19 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
                   <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Uploaded files are stored by the backend. You can also enter an existing image path or HTTPS URL.</p>
                 </div>
               </div>
+              <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+                <span className="a-label">Back cover image</span>
+                <div className="mt-2 flex flex-wrap items-center gap-5">
+                  {product.backImage && <span className="relative h-32 w-24 rounded border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"><Image src={imageUrl(product.backImage)} alt="Back cover preview" fill unoptimized className="object-contain" /></span>}
+                  <div className="min-w-0 flex-1">
+                    <input ref={backFileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={event => void uploadImage(event.target.files?.[0], "back")} />
+                    <button type="button" className="a-btn a-btn-outline mb-3" disabled={uploading} onClick={() => backFileInput.current?.click()}>{uploading && <BookLoader size="sm" label="Uploading back cover" />}{uploading ? "Uploading…" : product.backImage ? "Replace back cover" : "Upload back cover"}</button>
+                    <input className="a-input font-mono text-xs" value={product.backImage ?? ""} onChange={event => set("backImage", event.target.value.trim())} placeholder="/uploads/back-cover.jpg or https://…" />
+                    {!validBackImage && <p className="mt-1.5 text-[11px] text-rose-700 dark:text-rose-400">Enter an absolute https:// URL or a site path starting with /.</p>}
+                    <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Optional. Shown on the reverse of the book in the hero and product preview.</p>
+                  </div>
+                </div>
+              </div>
             </div>
             <label className="flex min-h-9 items-center gap-2.5 text-[13px] text-slate-700 dark:text-slate-300"><input type="checkbox" checked={product.featured} onChange={event => set("featured", event.target.checked)} />Featured title</label>
             <label className="flex min-h-9 items-center gap-2.5 text-[13px] text-slate-700 dark:text-slate-300"><input type="checkbox" checked={product.trackInventory} onChange={event => { set("trackInventory", event.target.checked); if (event.target.checked && product.stock == null) set("stock", 0); }} />Track inventory</label>
@@ -248,7 +266,7 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2.5 border-t border-slate-200 px-6 py-4 dark:border-slate-800">
           <button className="a-btn a-btn-outline" onClick={onClose}>Cancel</button>
-          <button className="a-btn a-btn-rose" disabled={busy || uploading} onClick={() => void save()}>{busy ? "Saving…" : "Save product"}</button>
+          <button className="a-btn a-btn-rose" disabled={busy || uploading} onClick={() => void save()}>{busy && <BookLoader size="sm" label="Saving product" />}{busy ? "Saving…" : "Save product"}</button>
         </div>
       </motion.div>
     </>

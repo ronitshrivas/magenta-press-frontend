@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, Heart, LayoutDashboard, MapPin, Package, Settings } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { BookLoader } from "@/components/BookLoader";
 
 const links = [{ href: "/account", label: "Overview", icon: LayoutDashboard }, { href: "/account/orders", label: "Orders", icon: Package }, { href: "/account/wishlist", label: "Wishlist", icon: Heart }, { href: "/account/addresses", label: "Addresses", icon: MapPin }, { href: "/account/library", label: "Digital library", icon: BookOpen }, { href: "/account/settings", label: "Settings", icon: Settings }];
 export function AccountLayout({ children }: { children: React.ReactNode }) {
   const { user, hydrated } = useStore();
   const pathname = usePathname();
-  if (!hydrated) return <div className="shell section-space"><div className="skeleton h-12 w-56" /><div className="skeleton mt-8 h-80" /></div>;
+  if (!hydrated) return <div className="book-loader-pageview" aria-busy="true"><BookLoader size="lg" label="Loading account" /></div>;
   if (!user) return <div className="narrow-shell section-space text-center"><h1 className="editorial-title text-5xl">Your account awaits.</h1><p className="mt-4 muted">Sign in to view orders, saved books and digital purchases.</p><Link href={`/login?next=${encodeURIComponent(pathname)}`} className="button button-primary mt-7">Sign in or register</Link></div>;
   return <div className="shell section-space pt-10">
     <div className="border-b border-line pb-8"><p className="eyebrow muted">Your MagentaPress account</p><h1 className="editorial-title mt-4 text-4xl break-words md:text-5xl">Hello, {user.displayName.split(" ")[0]}.</h1></div>

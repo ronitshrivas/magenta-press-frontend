@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
       { source: "/thankyou", destination: "/account/orders", permanent: false },
       { source: "/all-products", destination: "/shop/books", permanent: false },
       { source: "/latest-books", destination: "/shop/books?sort=newest", permanent: false },
-      { source: "/news/:slug", destination: "/news", permanent: false }
+      { source: "/testimonials", destination: "/news", permanent: false },
     ];
   },
   async headers() {

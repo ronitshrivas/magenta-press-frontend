@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { useAdminOrders } from "@/hooks/useAdminOrders";
+import { BookLoader } from "@/components/BookLoader";
 import { canTransitionOrder, formatMoney } from "@/lib/commerce";
 import type { Order, OrderStatus } from "@/types";
 
@@ -52,6 +53,7 @@ export default function AdminOrders() {
             <tr><th className="px-4">Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th>Tracking</th><th className="px-4">Requests</th></tr>
           </thead>
           <tbody>
+            {loading && <tr><td colSpan={7} className="py-10"><div className="flex items-center justify-center gap-3 text-xs text-slate-500"><BookLoader size="sm" label="Loading orders" />Loading orders…</div></td></tr>}
             {visible.map(order => (
               <tr key={order.id}>
                 <td className="px-4">

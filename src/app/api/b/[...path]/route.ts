@@ -9,12 +9,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ALLOWED_PREFIXES = [
-  "auth/", "books", "categories", "languages", "content/", "enquiries",
+  "auth/", "books", "categories", "languages", "content/", "news", "newsletter/", "enquiries",
   "cart", "wishlist", "account/", "checkout", "orders", "downloads/", "admin/"
 ];
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // Routes reachable without a session; everything else requires a valid access token.
-const PUBLIC_PREFIXES = ["books", "categories", "languages", "content/", "enquiries"];
+const PUBLIC_PREFIXES = ["books", "categories", "languages", "content/", "news", "newsletter/", "enquiries"];
 const CLIENT_HEADER = "x-mp-client";
 const CLIENT_HEADER_VALUE = "mp-web";
 const MAX_BODY_BYTES = 1_000_000;

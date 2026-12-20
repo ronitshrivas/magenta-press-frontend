@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { api } from "@/lib/api";
+import { BookLoader } from "@/components/BookLoader";
 
 export function DownloadButton({ orderId, productId }: { orderId: string; productId: string }) {
   const { notify } = useStore();
@@ -40,5 +41,5 @@ export function DownloadButton({ orderId, productId }: { orderId: string; produc
       setBusy(false);
     }
   };
-  return <button className="button button-secondary" onClick={() => void download()} disabled={busy}><Download size={15} />{busy ? "Authorizing…" : "Get secure download"}</button>;
+  return <button className="button button-secondary" onClick={() => void download()} disabled={busy}>{busy ? <BookLoader size="sm" label="Authorizing download" /> : <Download size={15} />}{busy ? "Authorizing…" : "Get secure download"}</button>;
 }

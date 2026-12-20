@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { api } from "@/lib/api";
+import { BookLoader } from "@/components/BookLoader";
 import type { AdminRole, Customer } from "@/types";
 
 export default function CustomersAdmin() {
@@ -42,6 +43,7 @@ export default function CustomersAdmin() {
             <tr><th className="px-4">Customer</th><th>UID</th><th>Orders</th><th>Joined</th><th className="px-4">Admin role</th></tr>
           </thead>
           <tbody>
+            {loading && <tr><td colSpan={5} className="py-10"><div className="flex items-center justify-center gap-3 text-xs text-slate-500"><BookLoader size="sm" label="Loading customers" />Loading customers…</div></td></tr>}
             {customers.map(customer => (
               <tr key={customer.id}>
                 <td className="px-4">

@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, LockKeyhole, ShoppingBag } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
 import { calculateShipping, cartSubtotal, formatMoney } from "@/lib/commerce";
 import type { Address, Quote } from "@/types";
@@ -43,7 +44,7 @@ export function CheckoutClient() {
     api.get<Quote>(`checkout/quote${suffix}`).then(value => { if (active) setQuote(value); }).catch(() => { if (active) setQuote(null); });
     return () => { active = false; };
   }, [user, cart, pincode]);
-  if (!hydrated) return <div className="shell section-space"><div className="skeleton h-12 w-64" /><div className="skeleton mt-8 h-80" /></div>;
+  if (!hydrated) return <div className="book-loader-pageview" aria-busy="true"><BookLoader size="lg" label="Loading checkout" /></div>;
   if (!user) return <div className="narrow-shell section-space text-center"><LockKeyhole className="mx-auto muted" /><h1 className="editorial-title mt-6 text-5xl">Sign in to check out.</h1><p className="mt-4 muted">Your cart will remain here while you sign in or create an account.</p><Link href="/login?next=/checkout" className="button button-primary mt-7">Sign in or register</Link></div>;
   if (!cart.length) return <div className="narrow-shell section-space text-center"><ShoppingBag className="mx-auto muted" /><h1 className="editorial-title mt-6 text-5xl">Your cart is empty.</h1><Link href="/shop/books" className="button button-primary mt-7">Browse books</Link></div>;
   const subtotal = quote?.subtotalMinor ?? cartSubtotal(cart);
@@ -75,7 +76,7 @@ export function CheckoutClient() {
             <Field label="Country" error={errors.country?.message}><input {...register("country")} className="input" autoComplete="country-name" /></Field>
           </div>
           <div className="mt-8 border border-line bg-surface p-5"><h2 className="font-medium">Payment</h2><p className="mt-2 text-sm muted">The server prices the order from the verified catalogue and confirms payment status in the order record. Totals shown here come from the server quote.</p></div>
-          <button className="button button-primary mt-7 w-full sm:w-auto" disabled={isSubmitting}>{isSubmitting ? "Placing order…" : "Place order"}<LockKeyhole size={16} /></button>
+          <button className="button button-primary mt-7 w-full sm:w-auto" disabled={isSubmitting}>{isSubmitting ? <BookLoader size="sm" label="Placing order" /> : <LockKeyhole size={16} />}{isSubmitting ? "Placing order…" : "Place order"}</button>
         </form>
       </div>
       <aside className="h-fit border border-line bg-surface p-6 lg:sticky lg:top-32"><h2 className="editorial-title text-3xl">Your order</h2><div className="mt-5 max-h-72 space-y-4 overflow-auto border-b border-line pb-5">{cart.map(line => <div key={line.bookId} className="flex justify-between gap-4 text-sm"><span><span className="block">{line.title}</span><span className="text-xs muted">Qty {line.quantity} · {line.language}</span></span><span className="shrink-0">{formatMoney(line.priceMinor * line.quantity)}</span></div>)}</div><dl className="mt-5 space-y-3 text-sm"><div className="flex justify-between"><dt className="muted">Subtotal</dt><dd>{formatMoney(subtotal)}</dd></div><div className="flex justify-between"><dt className="muted">Shipping</dt><dd>{formatMoney(shippingCost)}</dd></div></dl><div className="mt-5 flex items-end justify-between border-t border-line pt-5"><span>Total</span><strong className="editorial-title text-3xl font-medium">{formatMoney(subtotal + shippingCost)}</strong></div></aside>

@@ -33,6 +33,7 @@ interface Props {
   initialPrice?: string;
   initialSort?: string;
   initialPage?: number;
+  shelfOnly?: boolean;
 }
 
 interface BookGeo { width: number; height: number; depth: number }
@@ -69,7 +70,7 @@ const BookSolid = React.memo(function BookSolid({ product, geo, spine, priority 
   </div>;
 });
 
-export function ReadingRoom({ category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialPrice = "", initialSort = "popular", initialPage = 1 }: Props) {
+export function ReadingRoom({ category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialPrice = "", initialSort = "popular", initialPage = 1, shelfOnly = false }: Props) {
   const { products, addToCart } = useStore();
   const router = useRouter();
   const [view, setView] = useState<View>("spines");
@@ -83,11 +84,12 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const [containerWidth, setContainerWidth] = useState(0);
 
   useEffect(() => {
+    if (shelfOnly) return;
     try {
       const saved = localStorage.getItem("magentapress-view");
       if (VIEWS.includes(saved as View)) setView(saved as View);
     } catch { /* storage may be unavailable */ }
-  }, []);
+  }, [shelfOnly]);
 
   useEffect(() => {
     const node = shelvesRef.current;
@@ -112,7 +114,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   }, [base, query, language, availability, price, sort]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const visible = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const visible = shelfOnly ? filtered.slice(0, 24) : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const mobile = containerWidth > 0 && containerWidth < 650;
   const columns = useMemo(() => {
@@ -165,6 +167,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   };
   const reset = () => { setQuery(""); setLanguage(""); setAvailability(""); setPrice(""); setSort("popular"); setPage(1); router.replace(window.location.pathname); };
   const changeView = (next: View) => {
+    if (shelfOnly) return;
     setView(next);
     try { localStorage.setItem("magentapress-view", next); } catch { /* storage may be unavailable */ }
   };
@@ -172,17 +175,17 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const heading = category?.name || "The reading room";
   const description = category?.description;
 
-  return <div className="reading-room">
-    <div className="rr-introduction">
+  return <div className={`reading-room ${shelfOnly ? "rr-home-shelf" : ""}`}>
+    {shelfOnly ? <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="rr-eyebrow">MagentaPress — The reading room</p><h2 className="rr-title">New on the shelf<span>.</span></h2></div><span className="rr-control-label">Latest first</span></div> : <div className="rr-introduction">
       <div>
         <p className="rr-eyebrow">Magenta Press — The reading room</p>
         <h1 className="rr-title">{heading}<span>.</span></h1>
         {description && <p className="rr-intro-copy">{description}</p>}
       </div>
       <p className="rr-interaction-note"><span>Hover to peek · Click a book to view details</span><br /><span className="rr-instruction-touch">Tap a book to view details</span></p>
-    </div>
+    </div>}
 
-    <div className="rr-toolbar">
+    {!shelfOnly && <div className="rr-toolbar">
       <div className="rr-view-controls" role="group" aria-label="Shelf layout">
         <span className="rr-control-label">View</span>
         {VIEW_META.map(item => <button
@@ -195,8 +198,8 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
         <input id="rr-search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="Title, author, language or ISBN…" />
       </form>
       <p className="rr-results-count" aria-live="polite">{filtered.length} {filtered.length === 1 ? "edition" : "editions"}</p>
-    </div>
-    <div className="rr-filters">
+    </div>}
+    {!shelfOnly && <div className="rr-filters">
       <label><span className="rr-control-label">Language</span>
         <select value={language} onChange={event => changeFilter("language", event.target.value)}>
           <option value="">All languages</option>
@@ -226,7 +229,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
         </select>
       </label>
       {(language || availability || price || query || sort !== "popular") && <button type="button" className="rr-text-button" onClick={reset}>Clear filters</button>}
-    </div>
+    </div>}
 
     {visible.length > 0 ? <div className="rr-shelves" data-view={view} ref={shelvesRef} style={{ "--columns": columns } as CSSProperties}>
       {(view === "spines" || view === "covers") && rows.map((row, rowIndex) => <div className="rr-shelf-row" key={`${safePage}-${rowIndex}`} role="group" aria-label={`Shelf ${rowIndex + 1}`}>
@@ -298,7 +301,8 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
       <button type="button" className="rr-text-button" onClick={reset}>Clear filters</button>
     </div>}
 
-    {totalPages > 1 && <nav className="rr-pagination" aria-label="Catalogue pages">
+    {shelfOnly && <div className="mt-2 flex justify-end border-t border-[var(--rr-line)] pt-5"><Link href="/shop/books" className="button button-secondary">View all books <ArrowRight size={16} /></Link></div>}
+    {!shelfOnly && totalPages > 1 && <nav className="rr-pagination" aria-label="Catalogue pages">
       <button className="icon-button" disabled={safePage === 1} onClick={() => { setPage(safePage - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Previous page"><ArrowLeft size={17} /></button>
       <div className="rr-pagination-pages">
         {Array.from({ length: totalPages }, (_, index) => index + 1).map(number => <button

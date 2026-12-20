@@ -6,7 +6,7 @@ export const formatMoney = (minor: number, currency = "INR") =>
 export function toSummary(product: Product): ProductSummary {
   return {
     id: product.id, slug: product.slug, title: product.title, author: product.author,
-    shortDescription: product.shortDescription, language: product.language, image: product.image, price: product.price,
+    shortDescription: product.shortDescription, language: product.language, image: product.image, backImage: product.backImage, price: product.price,
     priceMinor: product.priceMinor, currency: product.currency, availability: product.availability,
     stock: product.stock ?? null, trackInventory: product.trackInventory, category: product.category,
     series: product.series, featured: product.featured, type: product.type, status: product.status

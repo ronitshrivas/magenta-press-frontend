@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { VisitorsAreaChart, type TrendPoint } from "@/components/AdminCharts";
+import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
 
 type DailyVisit = { date: string; visits: number; uniqueVisitors: number };
@@ -59,12 +60,12 @@ export default function AdminVisitors() {
     </div>
 
     <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 sm:grid-cols-2 xl:grid-cols-4">
-      {kpis.map(item => <div key={item.label} className="bg-white p-5 dark:bg-slate-900"><div className="text-xs font-medium text-slate-500 dark:text-slate-400">{item.label}</div><div className="mt-2 font-display font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{loading ? "—" : count(item.value ?? 0)}</div></div>)}
+      {kpis.map(item => <div key={item.label} className="bg-white p-5 dark:bg-slate-900"><div className="text-xs font-medium text-slate-500 dark:text-slate-400">{item.label}</div><div className="mt-2 flex min-h-8 items-center font-display font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{loading ? <BookLoader size="sm" label={`Loading ${item.label.toLowerCase()}`} /> : count(item.value ?? 0)}</div></div>)}
     </section>
 
     <section className="a-card p-5">
       <div className="mb-4"><h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Traffic over time</h3><p className="text-xs text-slate-500 dark:text-slate-400">Daily recorded page views and unique visitors</p></div>
-      {chartData.length ? <VisitorsAreaChart data={chartData} /> : <p className="py-12 text-center text-xs text-slate-500">{loading ? "Loading visitor activity…" : "No visitor activity recorded for this range."}</p>}
+      {chartData.length ? <VisitorsAreaChart data={chartData} /> : loading ? <div className="flex items-center justify-center gap-3 py-12 text-xs text-slate-500"><BookLoader size="sm" label="Loading visitor activity" />Loading visitor activity…</div> : <p className="py-12 text-center text-xs text-slate-500">No visitor activity recorded for this range.</p>}
     </section>
 
     <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
