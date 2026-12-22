@@ -9,7 +9,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_SITE_URL=https://magentapress.in
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 # Server-only origin of the .NET API, used by SSR and the /api/b proxy.
-ARG API_BASE_URL=http://localhost:5254
+ARG API_BASE_URL=http://36.253.137.3:5005
 ENV API_BASE_URL=${API_BASE_URL}
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .

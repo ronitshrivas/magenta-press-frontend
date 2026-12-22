@@ -13,4 +13,5 @@ coverage/
 .DS_Store
 .secrets/
 .env.production
-.env.*.production
+.env.*.productiontsconfig.tsbuildinfo
+.env.production.bak
