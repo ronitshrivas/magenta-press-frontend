@@ -105,3 +105,4 @@ The admin e2e flow uses `PLAYWRIGHT_ADMIN_EMAIL` / `PLAYWRIGHT_ADMIN_PASSWORD` (
 - `docs/FEATURE_SPECIFICATION.md` — storefront and administration behavior
 
 Migrated public content is not represented as newly authored MagentaPress content. Production reuse rights for source-owned assets must be confirmed by the owner.
+# magenta-press-frontend
