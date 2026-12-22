@@ -31,6 +31,7 @@ interface Props {
   initialLanguage?: string;
   initialAvailability?: string;
   initialPrice?: string;
+  initialSeries?: string;
   initialSort?: string;
   initialPage?: number;
   shelfOnly?: boolean;
@@ -70,7 +71,7 @@ const BookSolid = React.memo(function BookSolid({ product, geo, spine, priority 
   </div>;
 });
 
-export function ReadingRoom({ category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialPrice = "", initialSort = "popular", initialPage = 1, shelfOnly = false }: Props) {
+export function ReadingRoom({ category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialPrice = "", initialSeries = "", initialSort = "popular", initialPage = 1, shelfOnly = false }: Props) {
   const { products, addToCart } = useStore();
   const router = useRouter();
   const [view, setView] = useState<View>("spines");
@@ -78,6 +79,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const [language, setLanguage] = useState(initialLanguage);
   const [availability, setAvailability] = useState(initialAvailability as Availability | "");
   const [price, setPrice] = useState(initialPrice);
+  const [series, setSeries] = useState(initialSeries);
   const [sort, setSort] = useState(initialSort);
   const [page, setPage] = useState(initialPage);
   const shelvesRef = useRef<HTMLDivElement>(null);
@@ -103,6 +105,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
 
   const languages = [...new Set(products.map(product => product.language))].sort();
   const base = useMemo(() => category ? products.filter(product => product.category === category.slug) : products, [category, products]);
+  const seriesOptions = useMemo(() => [...new Set(base.map(product => product.series).filter(Boolean))].sort(), [base]);
   const filtered = useMemo(() => {
     const result = filterProducts(searchProducts(base, query), {
       language: language || undefined,
@@ -110,8 +113,9 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
       sort: sort as "popular" | "newest" | "price-asc" | "price-desc"
     });
     const range = PRICE_RANGES.find(item => item.id === price);
-    return range ? result.filter(product => product.priceMinor >= range.min && product.priceMinor < range.max) : result;
-  }, [base, query, language, availability, price, sort]);
+    const priced = range ? result.filter(product => product.priceMinor >= range.min && product.priceMinor < range.max) : result;
+    return series ? priced.filter(product => product.series === series) : priced;
+  }, [base, query, language, availability, price, series, sort]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const visible = shelfOnly ? filtered.slice(0, 24) : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -146,26 +150,28 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     return { width: height * aspect, height, depth: Math.max(10, height * aspect * 0.11) };
   };
 
-  const syncUrl = (next: { q?: string; language?: string; availability?: string; price?: string; sort?: string }) => {
+  const syncUrl = (next: { q?: string; language?: string; availability?: string; price?: string; series?: string; sort?: string }) => {
     const params = new URLSearchParams();
-    const merged = { q: query.trim(), language, availability, price, sort, ...next };
+    const merged = { q: query.trim(), language, availability, price, series, sort, ...next };
     if (merged.q) params.set("q", merged.q);
     if (merged.language) params.set("language", merged.language);
     if (merged.availability) params.set("availability", merged.availability);
     if (merged.price) params.set("price", merged.price);
+    if (merged.series) params.set("series", merged.series);
     if (merged.sort && merged.sort !== "popular") params.set("sort", merged.sort);
     const suffix = params.toString();
     router.replace(`${window.location.pathname}${suffix ? `?${suffix}` : ""}`, { scroll: false });
   };
-  const changeFilter = (key: "language" | "availability" | "price" | "sort", value: string) => {
+  const changeFilter = (key: "language" | "availability" | "price" | "series" | "sort", value: string) => {
     if (key === "language") setLanguage(value);
     if (key === "availability") setAvailability(value as Availability | "");
     if (key === "price") setPrice(value);
+    if (key === "series") setSeries(value);
     if (key === "sort") setSort(value);
     setPage(1);
     syncUrl({ [key]: value });
   };
-  const reset = () => { setQuery(""); setLanguage(""); setAvailability(""); setPrice(""); setSort("popular"); setPage(1); router.replace(window.location.pathname); };
+  const reset = () => { setQuery(""); setLanguage(""); setAvailability(""); setPrice(""); setSeries(""); setSort("popular"); setPage(1); router.replace(window.location.pathname); };
   const changeView = (next: View) => {
     if (shelfOnly) return;
     setView(next);
@@ -220,6 +226,12 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
           <option value="preorder">Pre-order</option>
         </select>
       </label>
+      {seriesOptions.length > 1 && <label><span className="rr-control-label">Series</span>
+        <select value={series} onChange={event => changeFilter("series", event.target.value)}>
+          <option value="">All series</option>
+          {seriesOptions.map(item => <option key={item}>{item}</option>)}
+        </select>
+      </label>}
       <label><span className="rr-control-label">Sort</span>
         <select value={sort} onChange={event => changeFilter("sort", event.target.value)}>
           <option value="popular">Popular</option>
@@ -228,7 +240,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
           <option value="price-desc">Price: high to low</option>
         </select>
       </label>
-      {(language || availability || price || query || sort !== "popular") && <button type="button" className="rr-text-button" onClick={reset}>Clear filters</button>}
+      {(language || availability || price || series || query || sort !== "popular") && <button type="button" className="rr-text-button" onClick={reset}>Clear filters</button>}
     </div>}
 
     {visible.length > 0 ? <div className="rr-shelves" data-view={view} ref={shelvesRef} style={{ "--columns": columns } as CSSProperties}>
@@ -237,11 +249,16 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
         {row.map((product, index) => {
           const geo = geometryFor(product);
           return <div className="rr-book-slot" key={product.id}>
-            <Link className="rr-slot-trigger" href={`/${product.slug}`} aria-label={`View ${product.title}`} title={product.title}>
+            <Link className="rr-slot-trigger" href={`/${product.slug}`} aria-label={`View ${product.title}`}>
               <span className="rr-mini-position" style={{ "--book-w": `${geo.width}px`, "--book-h": `${geo.height}px` } as CSSProperties}>
                 <BookSolid product={product} geo={geo} spine={spineColorOf(product)} priority={safePage === 1 && rowIndex === 0 && index < 6} />
               </span>
             </Link>
+            <span className="rr-hover-card" aria-hidden="true">
+              <span className="rr-hover-title">{product.title}</span>
+              {product.author && <span className="rr-hover-author">{product.author}</span>}
+              <span className="rr-hover-price">{formatMoney(product.priceMinor, product.currency)}</span>
+            </span>
             {product.availability !== "available" && <span className="rr-slot-badge">Unavailable</span>}
           </div>;
         })}

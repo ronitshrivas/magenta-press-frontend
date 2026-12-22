@@ -10,11 +10,13 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_PREFIXES = [
   "auth/", "books", "categories", "languages", "content/", "news", "newsletter/", "enquiries",
-  "cart", "wishlist", "account/", "checkout", "orders", "downloads/", "admin/"
+  "cart", "wishlist", "account/", "checkout", "orders", "downloads/", "admin/", "payments/config"
 ];
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // Routes reachable without a session; everything else requires a valid access token.
-const PUBLIC_PREFIXES = ["books", "categories", "languages", "content/", "news", "newsletter/", "enquiries"];
+// Note: the payment webhook (payments/razorpay/webhook) is called by the gateway directly against
+// the backend and is intentionally NOT proxied here; only the public config is exposed.
+const PUBLIC_PREFIXES = ["books", "categories", "languages", "content/", "news", "newsletter/", "enquiries", "payments/config"];
 const CLIENT_HEADER = "x-mp-client";
 const CLIENT_HEADER_VALUE = "mp-web";
 const MAX_BODY_BYTES = 1_000_000;

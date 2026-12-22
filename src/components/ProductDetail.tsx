@@ -3,20 +3,26 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, Heart, Minus, Plus, ShoppingBag } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, Heart, MapPin, Minus, Plus, ShoppingBag, Truck, X } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { imageUrl } from "@/lib/image-url";
 import { ProductCard } from "@/components/ProductCard";
-import { formatMoney } from "@/lib/commerce";
+import { formatMoney, isServiceablePincode } from "@/lib/commerce";
 import type { Product, ProductSummary } from "@/types";
 
 export function ProductDetail({ product, related }: { product: Product; related: ProductSummary[] }) {
-  const { addToCart, toggleWishlist, wishlist, user } = useStore();
+  const { addToCart, toggleWishlist, wishlist, user, shipping } = useStore();
+  const router = useRouter();
   const [quantity, setQuantity] = useState(1);
   const [backFace, setBackFace] = useState(false);
   const [tab, setTab] = useState<"description" | "details" | "delivery">("description");
+  const [pincode, setPincode] = useState("");
+  const [pinResult, setPinResult] = useState<"serviceable" | "unserviceable" | null>(null);
   const wished = wishlist.includes(product.id);
   const available = product.availability === "available";
+  const checkPincode = () => setPinResult(isServiceablePincode(pincode, shipping) ? "serviceable" : "unserviceable");
+  const buyNow = async () => { await addToCart(product, quantity); router.push(user ? "/checkout" : "/login?next=/checkout"); };
   const details = [["Author", product.author], ["Publisher", product.publisher], ["Language", product.language], ["ISBN-10", product.isbn10], ["ISBN-13", product.isbn13], ["Edition", product.edition], ["Pages", product.pages], ["Binding", product.binding], ["Product code", product.productCode || product.sku]];
   return <>
     <div className="shell py-8 md:py-14">
@@ -31,8 +37,19 @@ export function ProductDetail({ product, related }: { product: Product; related:
           {product.shortDescription && <p className="mt-7 max-w-xl leading-7 muted">{product.shortDescription}</p>}
           <div className="mt-8 flex flex-wrap gap-3">
             <div className="flex h-12 items-center border border-line"><button className="grid h-full w-11 place-items-center hover:bg-surface disabled:opacity-40" onClick={() => setQuantity(value => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={15} /></button><output className="w-10 text-center" aria-live="polite">{quantity}</output><button className="grid h-full w-11 place-items-center hover:bg-surface" onClick={() => setQuantity(value => Math.min(10, value + 1))} disabled={quantity >= 10} aria-label="Increase quantity"><Plus size={15} /></button></div>
-            <button className="button button-primary flex-1 sm:flex-none" disabled={!available} onClick={() => void addToCart(product, quantity)}><ShoppingBag size={17} />{available ? "Add to cart" : "Out of stock"}</button>
+            <button className="button button-secondary flex-1 sm:flex-none" disabled={!available} onClick={() => void addToCart(product, quantity)}><ShoppingBag size={17} />{available ? "Add to cart" : "Out of stock"}</button>
+            <button className="button button-primary flex-1 sm:flex-none" disabled={!available} onClick={() => void buyNow()}>{available ? "Buy now" : "Out of stock"}<ArrowRight size={16} /></button>
             <button className="icon-button h-12 w-12" onClick={() => { if (!user) window.location.href = `/login?next=/${product.slug}`; else void toggleWishlist(product.id); }} aria-label={wished ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={wished}><Heart size={18} fill={wished ? "currentColor" : "none"} /></button>
+          </div>
+          <div className="mt-6 max-w-sm">
+            <label htmlFor="pincode-check" className="eyebrow muted">Check delivery</label>
+            <div className="mt-2 flex h-11 items-stretch border border-line">
+              <span className="grid w-10 place-items-center border-r border-line muted"><MapPin size={15} /></span>
+              <input id="pincode-check" inputMode="numeric" maxLength={6} value={pincode} onChange={event => { setPincode(event.target.value.replace(/\D/g, "").slice(0, 6)); setPinResult(null); }} placeholder="Enter 6-digit pincode" className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none" onKeyDown={event => { if (event.key === "Enter") checkPincode(); }} />
+              <button type="button" className="shrink-0 px-4 text-sm font-medium text-action disabled:opacity-40" disabled={pincode.length !== 6} onClick={checkPincode}>Check</button>
+            </div>
+            {pinResult === "serviceable" && <p className="mt-2 flex items-center gap-2 text-sm text-[var(--success)]"><Truck size={15} /> Delivers to {pincode} · {shipping.deliveryEstimate || "estimated 3–7 business days"}</p>}
+            {pinResult === "unserviceable" && <p className="mt-2 flex items-center gap-2 text-sm text-[var(--error)]"><X size={15} /> Sorry, we don&apos;t deliver to {pincode} yet.</p>}
           </div>
           <div className="mt-8 border-y border-line py-5 text-sm"><p className="flex gap-3"><Check size={17} className="shrink-0 text-action" /><span>{product.shippingNote || "Shipping is calculated at checkout."}</span></p><p className="mt-3 flex gap-3"><Check size={17} className="shrink-0 text-action" /><span>Secure server-validated checkout. Prices and stock are always confirmed by the server.</span></p></div>
           {product.editions.length > 0 && <div className="mt-7"><h2 className="text-sm font-medium">Other language editions</h2><div className="mt-3 flex flex-wrap gap-2">{product.editions.map(edition => <Link key={`${edition.title}-${edition.language}`} href={`/${edition.slug}`} className={`min-h-11 border px-4 py-3 text-sm ${edition.slug === product.slug ? "border-ink" : "border-line hover:border-action hover:text-action"}`}>{edition.language}</Link>)}</div></div>}
