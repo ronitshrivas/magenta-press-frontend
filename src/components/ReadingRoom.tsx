@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { ComponentType, CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Search, ShoppingBag } from "lucide-react";
+import React, { ComponentType, CSSProperties, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Search, ShoppingBag, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { imageUrl } from "@/lib/image-url";
 import { filterProducts, formatMoney, searchProducts } from "@/lib/commerce";
@@ -22,6 +22,75 @@ const PRICE_RANGES = [
   { id: "500-1000", label: "₹500 – ₹1,000", min: 50000, max: 100000 },
   { id: "above-1000", label: "₹1,000 & above", min: 100000, max: Number.POSITIVE_INFINITY }
 ] as const;
+
+type FacetKey = "language" | "availability" | "price" | "series";
+type Facets = Record<FacetKey, string>;
+type FilterChange = Partial<Facets & { q: string; sort: string }>;
+type FilterOption = { value: string; label: string };
+
+const EMPTY_FACETS: Facets = { language: "", availability: "", price: "", series: "" };
+const FACET_KEYS: FacetKey[] = ["language", "price", "availability", "series"];
+const FACET_LABELS: Record<FacetKey, string> = {
+  language: "Language", price: "Price", availability: "Availability", series: "Series"
+};
+const AVAILABILITY_OPTIONS: FilterOption[] = [
+  { value: "", label: "All titles" },
+  { value: "available", label: "In stock" },
+  { value: "unavailable", label: "Out of stock" },
+  { value: "preorder", label: "Pre-order" }
+];
+const SORT_OPTIONS: FilterOption[] = [
+  { value: "popular", label: "Popular" },
+  { value: "newest", label: "Newest" },
+  { value: "price-asc", label: "Price: low to high" },
+  { value: "price-desc", label: "Price: high to low" }
+];
+
+function CatalogueSelect({ label, value, options, onChange, isFiltered = false, className = "" }: {
+  label: string; value: string; options: FilterOption[]; onChange: (value: string) => void;
+  isFiltered?: boolean; className?: string;
+}) {
+  return <label className={`rr-catalogue-field ${isFiltered ? "is-filtered" : ""} ${className}`}>
+    <span className="rr-catalogue-label">{label}</span>
+    <span className="rr-catalogue-select-wrap">
+      <select className="rr-catalogue-select" value={value} onChange={event => onChange(event.target.value)}>
+        {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+      <ChevronDown size={16} strokeWidth={1.7} aria-hidden="true" />
+    </span>
+  </label>;
+}
+
+function CatalogueChecks({ label, value, options, onToggle, onClear }: {
+  label: string; value: string; options: FilterOption[];
+  onToggle: (value: string) => void; onClear: () => void;
+}) {
+  const selected = value ? value.split(",") : [];
+  return <fieldset className="rr-catalogue-check-group">
+    <div className="rr-catalogue-check-heading"><legend>{label}</legend>{selected.length > 0 && <button type="button" onClick={onClear}>Clear</button>}</div>
+    <div className="rr-catalogue-check-options">
+      {options.filter(option => option.value).map(option => <label className="rr-catalogue-check" key={option.value}>
+        <input type="checkbox" checked={selected.includes(option.value)} onChange={() => onToggle(option.value)} />
+        <span>{option.label}</span>
+      </label>)}
+    </div>
+  </fieldset>;
+}
+
+function catalogueResults(base: ProductSummary[], query: string, facets: Facets, sort: string) {
+  const result = filterProducts(searchProducts(base, query), {
+    language: undefined,
+    sort: sort as "popular" | "newest" | "price-asc" | "price-desc"
+  });
+  const availabilities = facets.availability ? facets.availability.split(",") as Availability[] : [];
+  const availabilityFiltered = availabilities.length ? result.filter(product => availabilities.includes(product.availability)) : result;
+  const languages = facets.language ? facets.language.split(",") : [];
+  const languageFiltered = languages.length ? availabilityFiltered.filter(product => languages.includes(product.language)) : availabilityFiltered;
+  const ranges = facets.price ? facets.price.split(",").map(id => PRICE_RANGES.find(item => item.id === id)).filter(Boolean) : [];
+  const priced = ranges.length ? languageFiltered.filter(product => ranges.some(range => range && product.priceMinor >= range.min && product.priceMinor < range.max)) : languageFiltered;
+  const selectedSeries = facets.series ? facets.series.split(",") : [];
+  return selectedSeries.length ? priced.filter(product => selectedSeries.includes(product.series || "")) : priced;
+}
 
 const spineColorOf = (product: ProductSummary) => SPINE_COLORS[Number(product.id.replace(/\D/g, "") || "0") % SPINE_COLORS.length];
 
@@ -82,6 +151,14 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const [series, setSeries] = useState(initialSeries);
   const [sort, setSort] = useState(initialSort);
   const [page, setPage] = useState(initialPage);
+  const [draft, setDraft] = useState<Facets>(EMPTY_FACETS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterDialogRef = useRef<HTMLDialogElement>(null);
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchId = useId();
+  const dialogTitleId = useId();
   const shelvesRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
@@ -93,6 +170,24 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     } catch { /* storage may be unavailable */ }
   }, [shelfOnly]);
 
+  const base = useMemo(() => category ? products.filter(product => product.category === category.slug) : products, [category, products]);
+  const languages = useMemo(() => [...new Set(base.map(product => product.language).filter(Boolean))].sort(), [base]);
+  const seriesOptions = useMemo(() => [...new Set(base.map(product => product.series).filter(Boolean))].sort(), [base]);
+  const facets = useMemo<Facets>(() => ({ language, availability, price, series }), [language, availability, price, series]);
+  const activeKeys = FACET_KEYS.filter(key => Boolean(facets[key]));
+  const showSeries = seriesOptions.length > 1 || Boolean(series) || Boolean(draft.series);
+  const options: Record<FacetKey, FilterOption[]> = {
+    language: [{ value: "", label: "All languages" }, ...languages.map(item => ({ value: item, label: item }))],
+    price: PRICE_RANGES.map(range => ({ value: range.id, label: range.label })),
+    availability: AVAILABILITY_OPTIONS,
+    series: [{ value: "", label: "All series" }, ...seriesOptions.flatMap(item => item ? [{ value: item, label: item }] : [])]
+  };
+  const visibleFacetKeys = FACET_KEYS.filter(key => key !== "series" || showSeries);
+  const filtered = useMemo(() => catalogueResults(base, query, facets, sort), [base, query, facets, sort]);
+  const draftCount = useMemo(() => filtersOpen ? catalogueResults(base, query, draft, sort).length : filtered.length, [base, query, draft, sort, filtersOpen, filtered.length]);
+  const hasResults = filtered.length > 0;
+
+  // Re-observe when the catalogue swaps between empty and populated states.
   useEffect(() => {
     const node = shelvesRef.current;
     if (!node) return;
@@ -101,21 +196,25 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     const observer = new ResizeObserver(update);
     observer.observe(node);
     return () => observer.disconnect();
+  }, [hasResults]);
+
+  useEffect(() => () => {
+    if (searchTimerRef.current !== null) clearTimeout(searchTimerRef.current);
   }, []);
 
-  const languages = [...new Set(products.map(product => product.language))].sort();
-  const base = useMemo(() => category ? products.filter(product => product.category === category.slug) : products, [category, products]);
-  const seriesOptions = useMemo(() => [...new Set(base.map(product => product.series).filter(Boolean))].sort(), [base]);
-  const filtered = useMemo(() => {
-    const result = filterProducts(searchProducts(base, query), {
-      language: language || undefined,
-      availability: availability || undefined,
-      sort: sort as "popular" | "newest" | "price-asc" | "price-desc"
-    });
-    const range = PRICE_RANGES.find(item => item.id === price);
-    const priced = range ? result.filter(product => product.priceMinor >= range.min && product.priceMinor < range.max) : result;
-    return series ? priced.filter(product => product.series === series) : priced;
-  }, [base, query, language, availability, price, series, sort]);
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const media = window.matchMedia("(min-width: 901px)");
+    const closeOnDesktop = () => { if (media.matches) filterDialogRef.current?.close(); };
+    media.addEventListener("change", closeOnDesktop);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      media.removeEventListener("change", closeOnDesktop);
+    };
+  }, [filtersOpen]);
+
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const visible = shelfOnly ? filtered.slice(0, 24) : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -150,7 +249,8 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     return { width: height * aspect, height, depth: Math.max(10, height * aspect * 0.11) };
   };
 
-  const syncUrl = (next: { q?: string; language?: string; availability?: string; price?: string; series?: string; sort?: string }) => {
+  const syncUrl = (next: FilterChange) => {
+    if (shelfOnly) return;
     const params = new URLSearchParams();
     const merged = { q: query.trim(), language, availability, price, series, sort, ...next };
     if (merged.q) params.set("q", merged.q);
@@ -160,9 +260,30 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     if (merged.series) params.set("series", merged.series);
     if (merged.sort && merged.sort !== "popular") params.set("sort", merged.sort);
     const suffix = params.toString();
-    router.replace(`${window.location.pathname}${suffix ? `?${suffix}` : ""}`, { scroll: false });
+    const url = `${window.location.pathname}${suffix ? `?${suffix}` : ""}`;
+    if (url !== window.location.pathname + window.location.search) router.replace(url, { scroll: false });
   };
-  const changeFilter = (key: "language" | "availability" | "price" | "series" | "sort", value: string) => {
+  const cancelSearchSync = () => {
+    if (searchTimerRef.current !== null) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = null;
+  };
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    setPage(1);
+    cancelSearchSync();
+    searchTimerRef.current = setTimeout(() => {
+      searchTimerRef.current = null;
+      syncUrl({ q: value.trim() });
+    }, 350);
+  };
+  const clearSearch = () => {
+    cancelSearchSync();
+    setQuery(""); setPage(1);
+    syncUrl({ q: "" });
+    searchRef.current?.focus();
+  };
+  const changeFilter = (key: FacetKey | "sort", value: string) => {
+    cancelSearchSync();
     if (key === "language") setLanguage(value);
     if (key === "availability") setAvailability(value as Availability | "");
     if (key === "price") setPrice(value);
@@ -171,7 +292,44 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     setPage(1);
     syncUrl({ [key]: value });
   };
-  const reset = () => { setQuery(""); setLanguage(""); setAvailability(""); setPrice(""); setSeries(""); setSort("popular"); setPage(1); router.replace(window.location.pathname); };
+  const toggleFacet = (key: FacetKey, value: string, current: string) => {
+    const selected = current ? current.split(",") : [];
+    const next = selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value];
+    const nextValue = next.join(",");
+    cancelSearchSync();
+    if (key === "language") setLanguage(nextValue);
+    if (key === "price") setPrice(nextValue);
+    if (key === "availability") setAvailability(nextValue as Availability | "");
+    if (key === "series") setSeries(nextValue);
+    setPage(1); syncUrl({ [key]: nextValue });
+  };
+  const updateFacets = (next: Facets) => {
+    cancelSearchSync();
+    setLanguage(next.language);
+    setAvailability(next.availability as Availability | "");
+    setPrice(next.price);
+    setSeries(next.series);
+    setPage(1);
+    syncUrl(next);
+  };
+  const clearFacets = () => updateFacets(EMPTY_FACETS);
+  const reset = () => {
+    cancelSearchSync();
+    setQuery(""); setLanguage(""); setAvailability(""); setPrice(""); setSeries("");
+    setSort("popular"); setPage(1);
+    syncUrl({ q: "", ...EMPTY_FACETS, sort: "popular" });
+  };
+  const openFilters = () => {
+    setDraft({ ...facets });
+    filterDialogRef.current?.showModal();
+    setFiltersOpen(true);
+  };
+  const closeFilters = () => filterDialogRef.current?.close();
+  const handleFiltersClosed = () => {
+    setFiltersOpen(false);
+    filterTriggerRef.current?.focus();
+  };
+  const applyFilters = () => { updateFacets(draft); closeFilters(); };
   const changeView = (next: View) => {
     if (shelfOnly) return;
     setView(next);
@@ -179,71 +337,97 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   };
 
   const heading = category?.name || "The reading room";
-  const description = category?.description;
 
   return <div className={`reading-room ${shelfOnly ? "rr-home-shelf" : ""}`}>
-    {shelfOnly ? <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="rr-eyebrow">MagentaPress — The reading room</p><h2 className="rr-title">New on the shelf<span>.</span></h2></div><span className="rr-control-label">Latest first</span></div> : <div className="rr-introduction">
-      <div>
-        <p className="rr-eyebrow">Magenta Press — The reading room</p>
-        <h1 className="rr-title">{heading}<span>.</span></h1>
-        {description && <p className="rr-intro-copy">{description}</p>}
+    {!shelfOnly && <style>{CATALOGUE_CSS}</style>}
+    {shelfOnly ? <div className="mb-1 flex flex-wrap items-end justify-between gap-2"><div><p className="rr-eyebrow">MagentaPress — The reading room</p><h2 className="rr-title">New on the shelf<span>.</span></h2></div><span className="rr-control-label">Latest first</span></div> : <div className="rr-introduction rr-catalogue-heading">
+      <div className="rr-catalogue-heading-copy">
+        <div className="rr-catalogue-title-row">
+          <h1 className="rr-title">{heading}<span>.</span></h1>
+          <button ref={filterTriggerRef} type="button" className="rr-catalogue-filter-icon" onClick={openFilters} aria-label="Open filters" aria-haspopup="dialog" aria-expanded={filtersOpen}>
+            <SlidersHorizontal size={19} strokeWidth={1.8} aria-hidden="true" />
+            {activeKeys.length > 0 && <span className="rr-catalogue-filter-count" aria-label={`${activeKeys.length} active`}>{activeKeys.length}</span>}
+          </button>
+        </div>
       </div>
-      <p className="rr-interaction-note"><span>Hover to peek · Click a book to view details</span><br /><span className="rr-instruction-touch">Tap a book to view details</span></p>
-    </div>}
-
-    {!shelfOnly && <div className="rr-toolbar">
-      <div className="rr-view-controls" role="group" aria-label="Shelf layout">
-        <span className="rr-control-label">View</span>
-        {VIEW_META.map(item => <button
-          key={item.id} type="button" aria-pressed={view === item.id} onClick={() => changeView(item.id)} title={`${item.label} view`}
-        ><item.icon /><span>{item.label}</span></button>)}
+      <div className="rr-catalogue-heading-search">
+        <form className="rr-catalogue-search rr-reading-room-search" role="search" style={{ borderBottom: "3px solid #8d2450", borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }} onSubmit={event => {
+          event.preventDefault(); cancelSearchSync(); setPage(1); syncUrl({ q: query.trim() });
+        }}>
+          <Search size={18} strokeWidth={1.7} aria-hidden="true" />
+          <input ref={searchRef} id={searchId} type="search" value={query}
+            onChange={event => changeQuery(event.target.value)} placeholder="Title, author, language or ISBN"
+            aria-label="Search books by title, author, language or ISBN" autoComplete="off" />
+          {query && <button className="rr-catalogue-search-clear" type="button" onClick={clearSearch} aria-label="Clear search"><X size={18} aria-hidden="true" /></button>}
+        </form>
       </div>
-      <form className="rr-search" onSubmit={event => { event.preventDefault(); setPage(1); syncUrl({ q: query.trim() }); }}>
-        <Search size={17} aria-hidden="true" />
-        <label className="sr-only" htmlFor="rr-search">Search this shelf</label>
-        <input id="rr-search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="Title, author, language or ISBN…" />
-      </form>
-      <p className="rr-results-count" aria-live="polite">{filtered.length} {filtered.length === 1 ? "edition" : "editions"}</p>
     </div>}
-    {!shelfOnly && <div className="rr-filters">
-      <label><span className="rr-control-label">Language</span>
-        <select value={language} onChange={event => changeFilter("language", event.target.value)}>
-          <option value="">All languages</option>
-          {languages.map(item => <option key={item}>{item}</option>)}
-        </select>
-      </label>
-      <label><span className="rr-control-label">Price</span>
-        <select value={price} onChange={event => changeFilter("price", event.target.value)}>
-          <option value="">Any price</option>
-          {PRICE_RANGES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-      </label>
-      <label><span className="rr-control-label">Availability</span>
-        <select value={availability} onChange={event => changeFilter("availability", event.target.value)}>
-          <option value="">All titles</option>
-          <option value="available">Available</option>
-          <option value="unavailable">Out of stock</option>
-          <option value="preorder">Pre-order</option>
-        </select>
-      </label>
-      {seriesOptions.length > 1 && <label><span className="rr-control-label">Series</span>
-        <select value={series} onChange={event => changeFilter("series", event.target.value)}>
-          <option value="">All series</option>
-          {seriesOptions.map(item => <option key={item}>{item}</option>)}
-        </select>
-      </label>}
-      <label><span className="rr-control-label">Sort</span>
-        <select value={sort} onChange={event => changeFilter("sort", event.target.value)}>
-          <option value="popular">Popular</option>
-          <option value="newest">Newest</option>
-          <option value="price-asc">Price: low to high</option>
-          <option value="price-desc">Price: high to low</option>
-        </select>
-      </label>
-      {(language || availability || price || series || query || sort !== "popular") && <button type="button" className="rr-text-button" onClick={reset}>Clear filters</button>}
-    </div>}
+    <div className={shelfOnly ? "rr-home-products" : "rr-catalogue-layout"}>
+    {!shelfOnly && <section className="rr-catalogue" aria-label="Book catalogue controls">
+      <div className="rr-catalogue-panel">
+        <div className="rr-catalogue-fields">
+          <div className="rr-catalogue-facets" role="group" aria-label="Filter books">
+            {visibleFacetKeys.map(key => <CatalogueChecks key={key} label={FACET_LABELS[key]} value={facets[key]}
+              options={options[key]} onToggle={value => toggleFacet(key, value, facets[key])} onClear={() => changeFilter(key, "")} />)}
+          </div>
+          <div className="rr-catalogue-mobile-actions">
+            <CatalogueSelect label="Sort by" className="rr-catalogue-sort" value={sort} options={SORT_OPTIONS} onChange={value => changeFilter("sort", value)} />
+          </div>
+        </div>
+        {activeKeys.length > 0 && <div className="rr-catalogue-active" aria-label="Active filters">
+          <span className="rr-catalogue-active-label">Active filters</span>
+          {activeKeys.map(key => {
+            const label = facets[key].split(",").map(value => options[key].find(option => option.value === value)?.label || value).join(", ");
+            return <button className="rr-catalogue-chip" type="button" key={key}
+              aria-label={`Remove ${FACET_LABELS[key].toLowerCase()} filter: ${label}`}
+              onClick={() => changeFilter(key, "")}>
+              <span>{label}</span><X size={15} strokeWidth={1.8} aria-hidden="true" />
+            </button>;
+          })}
+          <button type="button" className="rr-catalogue-reset" onClick={clearFacets}>Clear all</button>
+        </div>}
+      </div>
 
-    {visible.length > 0 ? <div className="rr-shelves" data-view={view} ref={shelvesRef} style={{ "--columns": columns } as CSSProperties}>
+      <div className="rr-catalogue-results">
+        <p className="rr-catalogue-count" role="status" aria-live="polite" aria-atomic="true">
+          <strong>{filtered.length} {filtered.length === 1 ? "edition" : "editions"}</strong>{query || activeKeys.length ? " found" : ""}
+        </p>
+        <div className="rr-catalogue-result-actions">
+          <CatalogueSelect label="Sort by" className="rr-catalogue-sort rr-catalogue-desktop-sort"
+            value={sort} options={SORT_OPTIONS} onChange={value => changeFilter("sort", value)} />
+          <div className="rr-catalogue-view-group" role="group" aria-label="Catalogue layout">
+            {VIEW_META.map(item => <button className="rr-catalogue-view" key={item.id} type="button"
+              aria-pressed={view === item.id} onClick={() => changeView(item.id)} title={`${item.label} view`}>
+              <item.icon /><span>{item.label}</span>
+            </button>)}
+          </div>
+        </div>
+      </div>
+
+      <dialog ref={filterDialogRef} className="rr-catalogue-dialog" aria-labelledby={dialogTitleId}
+        onClose={handleFiltersClosed} onClick={event => { if (event.target === event.currentTarget) closeFilters(); }}>
+        <div className="rr-catalogue-dialog-head">
+          <h2 id={dialogTitleId}>Filter books</h2>
+          <button type="button" className="rr-catalogue-dialog-close" aria-label="Close filters" onClick={closeFilters}><X size={22} aria-hidden="true" /></button>
+        </div>
+        <div className="rr-catalogue-dialog-body">
+          {visibleFacetKeys.map(key => <CatalogueChecks key={key} label={FACET_LABELS[key]} value={draft[key]} options={options[key]}
+            onToggle={value => setDraft(previous => {
+              const selected = previous[key] ? previous[key].split(",") : [];
+              const next = selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value];
+              return { ...previous, [key]: next.join(",") };
+            })} onClear={() => setDraft(previous => ({ ...previous, [key]: "" }))} />)}
+        </div>
+        <div className="rr-catalogue-dialog-footer">
+          <button type="button" className="rr-catalogue-reset" onClick={() => setDraft({ ...EMPTY_FACETS })}>Reset filters</button>
+          <button type="button" className="rr-catalogue-primary" onClick={applyFilters}>
+            <span aria-live="polite">Show {draftCount} {draftCount === 1 ? "edition" : "editions"}</span>
+          </button>
+        </div>
+      </dialog>
+    </section>}
+
+    {visible.length > 0 && <div className="rr-shelves" data-view={view} ref={shelvesRef} style={{ "--columns": columns } as CSSProperties}>
       {(view === "spines" || view === "covers") && rows.map((row, rowIndex) => <div className="rr-shelf-row" key={`${safePage}-${rowIndex}`} role="group" aria-label={`Shelf ${rowIndex + 1}`}>
         <span className="rr-shelf-number" aria-hidden="true">{String(rowIndex + 1).padStart(2, "0")}</span>
         {row.map((product, index) => {
@@ -311,14 +495,16 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
           </article>;
         })}
       </div>}
-    </div> : <div className="rr-empty" ref={shelvesRef}>
-      <Search size={28} aria-hidden="true" />
-      <h2>Nothing on this shelf.</h2>
-      <p>No editions match these filters. Try another language or clear your search.</p>
-      <button type="button" className="rr-text-button" onClick={reset}>Clear filters</button>
     </div>}
+    {visible.length === 0 && <div className={shelfOnly ? "rr-empty" : "rr-catalogue-empty"} ref={shelvesRef}>
+      <span className="rr-catalogue-empty-icon"><Search size={25} strokeWidth={1.6} aria-hidden="true" /></span>
+      <h2>{shelfOnly || !base.length ? "Nothing on this shelf." : "No matching editions"}</h2>
+      <p>{shelfOnly || !base.length ? "There are currently no editions on this shelf." : "Try a different search or remove a filter to explore more books."}</p>
+      {!shelfOnly && (query || activeKeys.length > 0 || sort !== "popular") && <button type="button" className="rr-catalogue-primary" onClick={reset}>Reset search & filters</button>}
+    </div>}
+    </div>
 
-    {shelfOnly && <div className="mt-2 flex justify-end border-t border-[var(--rr-line)] pt-5"><Link href="/shop/books" className="button button-secondary">View all books <ArrowRight size={16} /></Link></div>}
+    {shelfOnly && <div className="mt-1 flex justify-end pt-1"><Link href="/shop/books" className="button button-secondary">View all books <ArrowRight size={16} /></Link></div>}
     {!shelfOnly && totalPages > 1 && <nav className="rr-pagination" aria-label="Catalogue pages">
       <button className="icon-button" disabled={safePage === 1} onClick={() => { setPage(safePage - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Previous page"><ArrowLeft size={17} /></button>
       <div className="rr-pagination-pages">
@@ -331,3 +517,291 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     </nav>}
   </div>;
 }
+
+// Scoped styles are embedded to make this a drop-in replacement.
+const CATALOGUE_CSS = `
+/* The surrounding Reading Room keeps its existing typography, shelves and product styles. */
+.rr-catalogue-heading { display: flex; flex-direction: row; align-items: start; justify-content: space-between; gap: 20px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--rc-line); }
+.rr-catalogue-heading-copy { min-width: 0; flex: 1 1 auto; }
+.rr-catalogue-heading-copy .rr-title { margin-bottom: 2px; }
+.rr-catalogue-heading-copy .rr-intro-copy { margin-top: 0; margin-bottom: 2px; }
+.rr-catalogue-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rr-catalogue-filter-icon { display: none; position: relative; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; padding: 0; border: 1px solid var(--rc-line); border-radius: 9px; background: var(--rc-surface); color: var(--rc-accent); }
+.rr-catalogue-filter-icon .rr-catalogue-filter-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; font-size: 10px; }
+.rr-catalogue-heading-search { flex: 0 1 340px; width: min(40%, 340px); margin: 6px 0 0; }
+.rr-catalogue-heading-search .rr-catalogue-search { min-height: 44px; border-bottom: 2px solid var(--rc-accent); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.rr-catalogue-heading-search .rr-catalogue-search input { min-height: 42px; }
+.rr-catalogue-heading-search .rr-catalogue-search input::placeholder { white-space: nowrap; }
+.rr-catalogue-heading + .rr-catalogue { margin-top: 0; }
+.rr-catalogue-layout { display: grid; grid-template-columns: minmax(190px, 224px) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; align-items: start; }
+.rr-catalogue-layout > .rr-catalogue { display: contents; }
+.rr-catalogue-layout > .rr-catalogue > .rr-catalogue-panel { grid-column: 1; grid-row: 1 / span 2; padding: 16px; background: transparent; border: 0; border-right: 1px solid var(--rc-line); border-radius: 0; }
+.rr-catalogue-layout .rr-catalogue-fields { display: block; }
+.rr-catalogue-layout .rr-catalogue-facets { display: grid; grid-template-columns: 1fr; gap: 18px; }
+.rr-catalogue-layout .rr-catalogue-results { grid-column: 2; grid-row: 1; padding: 0 0 10px; margin-bottom: 0; }
+.rr-catalogue-layout > .rr-shelves, .rr-catalogue-layout > .rr-catalogue-empty { grid-column: 2; grid-row: 2; }
+.rr-catalogue-layout > .rr-shelves { margin-top: 0; padding-top: 0; }
+.rr-catalogue-layout > .rr-shelves .rr-shelf-row:first-child { margin-top: 0; padding-top: 0; }
+.rr-catalogue-layout .rr-catalogue-active { align-items: flex-start; flex-direction: column; border-top: 1px solid var(--rc-line); }
+.rr-catalogue-layout .rr-catalogue-active-label { display: block; }
+.rr-catalogue-check-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rr-catalogue-check-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.rr-catalogue-check-heading legend { color: var(--rc-ink); font-size: 14px; font-weight: 650; }
+.rr-catalogue-check-heading button { padding: 2px 0; border: 0; background: transparent; color: var(--rc-accent); font-size: 12px; font-weight: 600; }
+.rr-catalogue-check-options { display: grid; gap: 8px; }
+.rr-catalogue-check { display: flex; align-items: center; gap: 9px; min-height: 28px; margin: 0; color: var(--rc-muted); font-size: 13px; cursor: pointer; }
+.rr-catalogue-check input { appearance: none; width: 17px; height: 17px; flex: 0 0 17px; margin: 0; border: 1px solid #aaa096; border-radius: 4px; background: var(--rc-field); display: grid; place-content: center; cursor: pointer; }
+.rr-catalogue-check input::before { content: ""; width: 8px; height: 5px; border: solid white; border-width: 0 0 2px 2px; transform: rotate(-45deg) scale(0); transition: transform .12s ease; }
+.rr-catalogue-check input:checked { border-color: var(--rc-accent); background: var(--rc-accent); }
+.rr-catalogue-check input:checked::before { transform: rotate(-45deg) scale(1); }
+.rr-catalogue-check input:focus-visible { outline: 2px solid var(--rc-focus); outline-offset: 2px; }
+.rr-catalogue-check:has(input:checked) { color: var(--rc-ink); font-weight: 600; }
+@media (max-width: 900px) { .rr-catalogue-heading { gap: 14px; margin-bottom: 5px; padding-bottom: 5px; } .rr-catalogue-heading-search { flex-basis: 290px; width: min(42%, 290px); margin-top: 2px; } }
+@media (max-width: 600px) { .rr-catalogue-heading { align-items: stretch; flex-direction: column; gap: 3px; margin-bottom: 4px; padding-bottom: 5px; } .rr-catalogue-heading-search { flex: none; width: 100%; margin: 0; } }
+
+.rr-catalogue, .rr-catalogue-dialog, .rr-catalogue-empty {
+  --rc-ink: #29251f;
+  --rc-muted: #665e55;
+  --rc-accent: #8d2450;
+  --rc-accent-hover: #701b3d;
+  --rc-surface: #fcfaf5;
+  --rc-field: #fffdf9;
+  --rc-border: #998e81;
+  --rc-line: #e1dbd1;
+  --rc-tint: #f5e8ee;
+  --rc-radius: 8px;
+  --rc-panel-radius: 14px;
+  --rc-focus: #8d2450;
+  font-family: var(--font-sans, Arial), sans-serif;
+  color: var(--rc-ink);
+}
+.rr-catalogue *, .rr-catalogue-dialog *, .rr-catalogue-empty * { box-sizing: border-box; }
+:where(.rr-catalogue button, .rr-catalogue select, .rr-catalogue input,
+.rr-catalogue-dialog button, .rr-catalogue-dialog select, .rr-catalogue-empty button) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.rr-catalogue button, .rr-catalogue-dialog button, .rr-catalogue-empty button { cursor: pointer; }
+.rr-catalogue button:focus-visible, .rr-catalogue select:focus-visible, .rr-catalogue input:focus-visible,
+.rr-catalogue-dialog button:focus-visible, .rr-catalogue-dialog select:focus-visible,
+.rr-catalogue-empty button:focus-visible {
+  outline: 2px solid var(--rc-focus); outline-offset: 3px;
+}
+.rr-catalogue { margin: 0 0 28px; min-width: 0; }
+.rr-catalogue-panel {
+  padding: 22px 24px;
+  background: var(--rc-surface);
+  border: 1px solid var(--rc-line);
+  border-radius: var(--rc-panel-radius);
+}
+.rr-catalogue-fields { display: flex; gap: 16px; align-items: end; }
+.rr-catalogue-search-field { flex: 1.75 1 300px; min-width: 0; margin: 0; }
+.rr-catalogue-facets { display: flex; gap: 12px; flex: 3.1 1 600px; min-width: 0; }
+.rr-catalogue-facets > * { flex: 1 1 0; min-width: 0; }
+.rr-catalogue-label {
+  display: block; font-size: 12px; font-weight: 600; line-height: 1.4;
+  color: var(--rc-muted); margin: 0 0 8px; letter-spacing: .015em;
+}
+.rr-catalogue-search {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  min-height: 50px; background: var(--rc-field);
+  border: 1px solid var(--rc-border); border-radius: var(--rc-radius);
+  padding: 0 11px 0 14px;
+}
+.rr-catalogue-search:focus-within { border-color: var(--rc-focus); box-shadow: 0 0 0 2px var(--rc-tint); }
+.rr-catalogue-search > svg { flex-shrink: 0; color: var(--rc-accent); }
+.rr-catalogue-search input {
+  flex: 1; width: 100%; min-width: 0; border: 0; padding: 0;
+  font-size: 14px; line-height: 1.4; min-height: 48px; outline: none;
+  box-shadow: none; background: transparent;
+}
+.rr-catalogue-search input:focus-visible { outline: none; }
+.rr-catalogue-search input::placeholder { color: var(--rc-muted); opacity: 1; }
+.rr-catalogue-search input::-webkit-search-cancel-button { display: none; }
+.rr-catalogue-search-clear, .rr-catalogue-dialog-close {
+  display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px;
+  padding: 0; border: 0; border-radius: var(--rc-radius); background: transparent;
+  color: var(--rc-muted); margin: 0 -7px 0 0;
+}
+.rr-catalogue-search-clear:hover, .rr-catalogue-dialog-close:hover { background: var(--rc-tint); color: var(--rc-accent); }
+.rr-catalogue-field { display: block; min-width: 0; margin: 0; }
+.rr-catalogue-select-wrap { position: relative; display: block; min-width: 0; }
+.rr-catalogue-select {
+  appearance: none; -webkit-appearance: none; width: 100%; min-width: 0;
+  min-height: 50px; border: 1px solid var(--rc-border); border-radius: var(--rc-radius);
+  background: var(--rc-field); padding: 0 34px 0 13px; font-size: 14px; line-height: 1.4;
+  cursor: pointer; text-overflow: ellipsis;
+}
+.rr-catalogue-select-wrap > svg {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  pointer-events: none; color: var(--rc-muted);
+}
+.rr-catalogue-select:hover, .rr-catalogue-search:hover { border-color: #93877a; }
+.rr-catalogue-field.is-filtered .rr-catalogue-select {
+  color: var(--rc-accent); border-color: var(--rc-accent); background: var(--rc-tint);
+  font-weight: 600;
+}
+.rr-catalogue-field.is-filtered .rr-catalogue-select-wrap > svg { color: var(--rc-accent); }
+.rr-catalogue-mobile-actions { display: none; }
+.rr-catalogue-active {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--rc-line);
+}
+.rr-catalogue-active-label { color: var(--rc-muted); font-size: 12px; font-weight: 600; margin-right: 4px; }
+.rr-catalogue-chip {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; border: 1px solid #dec3d0; border-radius: 999px;
+  padding: 6px 12px; background: var(--rc-tint); color: var(--rc-accent) !important;
+  font-size: 13px !important; font-weight: 600 !important; text-align: left;
+  white-space: normal; overflow-wrap: anywhere; max-width: 100%;
+}
+.rr-catalogue-chip svg { flex-shrink: 0; }
+.rr-catalogue-chip:hover { border-color: var(--rc-accent); }
+.rr-catalogue-reset {
+  min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--rc-radius);
+  color: var(--rc-accent) !important; background: transparent;
+  font-size: 13px !important; font-weight: 600 !important; text-decoration: underline;
+  text-underline-offset: 4px; white-space: nowrap;
+}
+.rr-catalogue-reset:hover { background: var(--rc-tint); }
+.rr-catalogue-results {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--rc-line);
+}
+.rr-catalogue-count { flex-shrink: 0; color: var(--rc-muted); font-size: 14px; line-height: 1.4; margin: 0; }
+.rr-catalogue-count strong { color: var(--rc-ink); font-weight: 600; }
+.rr-catalogue-result-actions { display: flex; align-items: center; justify-content: flex-end; gap: 28px; min-width: 0; }
+.rr-catalogue-sort { display: flex; align-items: center; gap: 8px; }
+.rr-catalogue-sort .rr-catalogue-label { margin: 0; flex-shrink: 0; }
+.rr-catalogue-sort .rr-catalogue-select { min-height: 46px; width: 172px; }
+.rr-catalogue-view-group {
+  display: flex; align-items: center; gap: 3px; padding: 3px;
+  background: #ebe7df; border: 1px solid var(--rc-line); border-radius: 10px;
+}
+.rr-catalogue-view {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 0 12px; min-height: 44px; flex: 1 1 auto; min-width: 0;
+  color: var(--rc-muted) !important; background: transparent;
+  border: 1px solid transparent; border-radius: 7px; white-space: nowrap;
+  font-size: 13px !important; font-weight: 500 !important;
+}
+.rr-catalogue-view > svg { width: 17px; height: 17px; flex-shrink: 0; }
+.rr-catalogue-view[aria-pressed="true"] {
+  color: var(--rc-accent) !important; background: var(--rc-field);
+  border-color: #dec3d0; font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgb(41 37 31 / .07);
+}
+.rr-catalogue-view:not([aria-pressed="true"]):hover { background: #f5f1e9; color: var(--rc-ink) !important; }
+.rr-catalogue-filter-trigger, .rr-catalogue-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 50px; border-radius: var(--rc-radius); padding: 0 14px;
+  border: 1px solid var(--rc-accent); font-size: 14px !important; font-weight: 600 !important;
+  background: var(--rc-accent); color: #fff !important;
+}
+.rr-catalogue-filter-trigger:hover, .rr-catalogue-primary:hover { background: var(--rc-accent-hover); border-color: var(--rc-accent-hover); }
+.rr-catalogue-filter-count {
+  display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px;
+  border-radius: 999px; background: #fff; color: var(--rc-accent);
+  font-size: 12px; font-weight: 700;
+}
+.rr-catalogue-dialog:not([open]) { display: none; }
+.rr-catalogue-dialog {
+  position: fixed; inset: auto 0 0; margin: 0 auto;
+  width: min(100%, 560px); max-width: none; max-height: 85vh; max-height: 85dvh;
+  border: 1px solid var(--rc-line); border-bottom: none; border-radius: 20px 20px 0 0;
+  background: var(--rc-surface); padding: 0;
+  box-shadow: 0 -12px 40px rgb(41 37 31 / .16); overflow: hidden;
+}
+.rr-catalogue-dialog[open] { display: flex; flex-direction: column; }
+.rr-catalogue-dialog::backdrop { background: rgb(37 29 23 / .44); }
+.rr-catalogue-dialog-head {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--rc-line);
+}
+.rr-catalogue-dialog-head h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 27px; font-weight: 400; line-height: 1.15; margin: 0; }
+.rr-catalogue-dialog-head p { color: var(--rc-muted); font-size: 13px; margin: 6px 0 0; line-height: 1.4; }
+.rr-catalogue-dialog-close { margin: 0; }
+.rr-catalogue-dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 20px; display: grid; gap: 18px; }
+.rr-catalogue-dialog-body .rr-catalogue-check-heading legend { font-size: 15px; }
+.rr-catalogue-dialog-body .rr-catalogue-check { min-height: 36px; font-size: 15px; }
+.rr-catalogue-dialog-footer {
+  flex: 0 0 auto; display: grid; grid-template-columns: auto minmax(0,1fr);
+  gap: 16px; align-items: center; padding: 15px 20px max(15px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rc-line); background: var(--rc-surface);
+}
+.rr-catalogue-dialog-footer .rr-catalogue-primary { width: 100%; min-height: 52px; }
+.rr-catalogue-empty {
+  min-height: 290px; padding: 44px 20px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  border: 1px dashed var(--rc-border); border-radius: var(--rc-panel-radius); background: #faf7f0;
+}
+.rr-catalogue-empty-icon {
+  width: 56px; height: 56px; display: grid; place-items: center;
+  border: 1px solid #dec3d0; border-radius: 50%; background: var(--rc-tint); color: var(--rc-accent); margin-bottom: 4px;
+}
+.rr-catalogue-empty h2 { font: 400 clamp(26px,3vw,34px)/1.2 Georgia, 'Times New Roman', serif; margin: 0; }
+.rr-catalogue-empty p { color: var(--rc-muted); max-width: 420px; font-size: 14px; line-height: 1.6; margin: 0 0 4px; }
+@media (max-width: 1199px) {
+  .rr-catalogue-panel { padding: 16px 18px; }
+  .rr-catalogue-fields { flex-wrap: wrap; gap: 10px 14px; }
+  .rr-catalogue-search-field { flex: 1 1 100%; }
+  .rr-catalogue-facets { flex: 1 1 100%; gap: 10px; }
+  .rr-catalogue-label { margin-bottom: 5px; }
+  .rr-catalogue-search, .rr-catalogue-select { min-height: 44px; }
+  .rr-catalogue-search input { min-height: 42px; }
+}
+@media (max-width: 900px) {
+  .rr-catalogue-filter-icon { display: grid; }
+  .rr-catalogue-layout { display: block; }
+  .rr-catalogue-layout > .rr-catalogue > .rr-catalogue-panel { display: block; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
+  .rr-catalogue-layout .rr-catalogue-active { margin: 0 0 4px; padding: 0; border: 0; }
+  .rr-catalogue-layout .rr-catalogue-fields { display: grid; }
+  .rr-catalogue-layout .rr-catalogue-facets { display: none; }
+  .rr-catalogue-layout .rr-catalogue-active { align-items: center; flex-direction: row; }
+  .rr-catalogue-layout .rr-catalogue-active-label { display: none; }
+  .rr-catalogue-layout .rr-catalogue-results { padding: 0 0 10px; margin-bottom: 0; }
+  .rr-catalogue-layout > .rr-shelves { margin-top: 0; padding-top: 0; }
+  .rr-catalogue-panel { padding: 13px; border-radius: 12px; }
+  .rr-catalogue-fields { display: grid; gap: 9px; }
+  .rr-catalogue-facets, .rr-catalogue-desktop-sort { display: none; }
+  .rr-catalogue-mobile-actions { display: none; }
+  .rr-catalogue-desktop-sort { display: flex; gap: 0; }
+  .rr-catalogue-desktop-sort > .rr-catalogue-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .rr-catalogue-desktop-sort .rr-catalogue-select { width: 112px; min-height: 34px; padding: 0 25px 0 9px; border-color: var(--rc-line); border-radius: 8px; background: var(--rc-surface); font-size: 12px; }
+  .rr-catalogue-desktop-sort .rr-catalogue-select-wrap > svg { right: 7px; width: 14px; height: 14px; }
+  .rr-catalogue-search input { font-size: 16px; }
+  .rr-catalogue-active { margin-top: 9px; padding-top: 8px; gap: 6px; }
+  .rr-catalogue-active-label { display: none; }
+  .rr-catalogue-results { flex-direction: row; align-items: center; gap: 10px; padding: 11px 0; }
+  .rr-catalogue-result-actions { justify-content: flex-end; display: flex; }
+  .rr-catalogue-view-group { width: auto; display: flex; }
+  .rr-catalogue-view { padding: 0 5px; gap: 5px; }
+}
+@media (max-width: 480px) {
+  .reading-room:not(.rr-home-shelf) > .rr-introduction { display: block; margin-bottom: 16px; padding-bottom: 0; }
+  .reading-room:not(.rr-home-shelf) > .rr-introduction .rr-title { font-size: clamp(42px, 13vw, 56px); }
+  .reading-room:not(.rr-home-shelf) > .rr-introduction .rr-interaction-note { display: none; }
+  .rr-catalogue { margin-bottom: 16px; }
+  .rr-catalogue-panel { padding: 10px; }
+  .rr-catalogue-search { padding-left: 10px; gap: 8px; }
+  .rr-catalogue-view { flex-direction: column; gap: 3px; min-height: 48px; font-size: 11px !important; }
+  .rr-catalogue-view > svg { width: 15px; height: 15px; }
+  .rr-catalogue-result-actions { flex: 1; }
+  .rr-catalogue-view-group { flex: 1; justify-content: space-between; }
+  .rr-catalogue-count { font-size: 12px; }
+  .rr-catalogue-empty { min-height: 250px; padding: 24px 16px; }
+  .rr-catalogue-empty p { font-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rr-catalogue button, .rr-catalogue select, .rr-catalogue-dialog button, .rr-catalogue-dialog select {
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+}
+.rr-reading-room-search { position: relative; border-bottom: 0 !important; padding-bottom: 3px; }
+.rr-reading-room-search::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #8d2450; pointer-events: none; }
+.rr-catalogue-result-actions .rr-catalogue-desktop-sort { margin-right: 0; }
+.rr-catalogue-result-actions .rr-catalogue-view-group { margin-left: 0; }
+
+`;
