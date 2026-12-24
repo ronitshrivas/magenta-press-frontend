@@ -16,7 +16,7 @@ const navigation = [
 ];
 
 export function Header() {
-  const { cartCount, products, cms, user } = useStore();
+  const { cartCount, products, user } = useStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -51,9 +51,11 @@ export function Header() {
   const suggestions = query.trim() ? products.filter(product => `${product.title} ${product.author} ${product.language}`.toLowerCase().includes(query.toLowerCase().trim())).slice(0, 5) : [];
 
   return <>
+    {/* Announcement strip hidden on request.
     <div className="bg-ink px-4 py-2 text-center text-xs tracking-wide text-paper">
       {cms.announcement} <Link href="/page/shipping-and-delivery-policy" className="ml-2 underline underline-offset-4">Delivery information</Link>
     </div>
+    */}
     <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
       <div className="shell flex h-20 items-center justify-between gap-5">
         <button className="icon-button md:hidden" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
