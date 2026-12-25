@@ -23,7 +23,7 @@ export function ProductDetail({ product, related }: { product: Product; related:
           <div className="mb-8 flex items-end justify-between">
             <div>
               <p className="eyebrow muted">Continue exploring</p>
-              <h2 className="editorial-title mt-3 text-4xl">Related books</h2>
+              <h2 className="type-section mt-2">Related books</h2>
             </div>
             <Link href={`/shop/${product.category}`} className="hidden items-center gap-2 text-sm sm:flex">
               View all

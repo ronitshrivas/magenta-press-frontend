@@ -492,7 +492,7 @@ const BOOK_DETAIL_CSS = `
   --bd-brand:#990b50; --bd-hover:#78083d; --bd-line:#cfc3b3;
   --bd-border:#a39280; --bd-success:#39773b;
   background:var(--bd-bg); color:var(--bd-ink);
-  font-family:var(--font-sans,Arial),sans-serif; width:100%;
+  font-family:var(--font-sans), system-ui, sans-serif; width:100%;
 }
 .mp-book-detail *, .mp-book-detail *::before, .mp-book-detail *::after { box-sizing:border-box }
 .mp-book-detail a { color:inherit;text-decoration:none }
@@ -520,11 +520,11 @@ const BOOK_DETAIL_CSS = `
 .mp-bd-view-switch button[aria-pressed="true"] { background:var(--bd-brand);color:#fff }
 .mp-bd-drag-hint { display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--bd-muted);white-space:nowrap }
 .mp-bd-info { min-width:0;display:flex;flex-direction:column;gap:16px }
-.mp-bd-heading h1 { margin:0;font-family:var(--font-editorial,Georgia),"Times New Roman",serif;font-weight:400;letter-spacing:-.035em;line-height:1.12;font-size:clamp(32px,3.4vw,48px);overflow-wrap:anywhere }
-.mp-bd-author { color:var(--bd-brand);font-weight:600;font-size:16px;margin:10px 0 0;line-height:1.35 }
+.mp-bd-heading h1 { margin:0;font-family:var(--font-editorial), Georgia, serif;font-weight:400;letter-spacing:-.02em;line-height:1.12;font-size:clamp(28px,3.4vw,48px);overflow-wrap:break-word }
+.mp-bd-author { color:var(--bd-brand);font-weight:500;font-size:16px;margin:10px 0 0;line-height:1.4 }
 .mp-bd-meta { color:var(--bd-muted);font-size:14px;line-height:1.5;margin:6px 0 0 }
 .mp-bd-price-row { border-top:1px solid var(--bd-line);border-bottom:1px solid var(--bd-line);padding:13px 0;display:flex;align-items:center;gap:18px;flex-wrap:wrap }
-.mp-bd-price { font-family:var(--font-editorial,Georgia),serif;font-size:32px;font-weight:400;line-height:1.1 }
+.mp-bd-price { font-family:var(--font-sans), system-ui, sans-serif;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15 }
 .mp-bd-stock { display:inline-flex;align-items:center;gap:7px;color:var(--bd-muted);font-size:13px;font-weight:500;border-left:1px solid var(--bd-line);padding-left:18px }
 .mp-bd-stock-dot { width:8px;height:8px;border-radius:50%;background:#9b7961;flex:none }
 .mp-bd-stock.is-available .mp-bd-stock-dot { background:var(--bd-success) }
@@ -572,25 +572,26 @@ const BOOK_DETAIL_CSS = `
   .mp-bd-preview-controls { margin:4px 0 0;gap:10px;justify-content:center }
   .mp-bd-view-switch button { min-height:44px;padding:0 12px;font-size:12px }
   .mp-bd-drag-hint {font-size:11px;gap:4px}
-  .mp-bd-info {gap:11px}
-  .mp-bd-heading h1 {font-size:clamp(26px,6.8vw,32px);line-height:1.13}
-  .mp-bd-author {font-size:15px;margin-top:7px}
-  .mp-bd-meta {font-size:13px;margin-top:4px}
-  .mp-bd-price-row {padding:10px 0;gap:14px}
-  .mp-bd-price {font-size:28px}
-  .mp-bd-stock {padding-left:14px;font-size:12px}
-  .mp-bd-synopsis {font-size:13px;line-height:1.5}
-  .mp-bd-purchase {gap:8px}
+  .mp-bd-info {gap:12px}
+  .mp-bd-heading h1 {font-size:var(--type-book-title);line-height:var(--leading-book)}
+  .mp-bd-author {font-size:16px;margin-top:8px}
+  .mp-bd-meta {font-size:14px;margin-top:4px}
+  .mp-bd-price-row {padding:11px 0;gap:14px}
+  .mp-bd-price {font-size:24px}
+  .mp-bd-stock {padding-left:14px;font-size:13px}
+  .mp-bd-synopsis {font-size:16px;line-height:1.58}
+  .mp-bd-purchase {gap:8px;flex-wrap:wrap}
   .mp-bd-quantity button {width:40px}
   .mp-bd-quantity output {min-width:30px}
-  .mp-bd-primary,.mp-book-detail .mp-bd-secondary {min-height:48px;font-size:14px;padding-inline:10px}
-  .mp-bd-accordions summary {min-height:44px;font-size:14px}
+  .mp-bd-primary,.mp-book-detail .mp-bd-secondary {min-height:48px;font-size:var(--type-button);padding-inline:12px}
+  .mp-book-detail .mp-bd-action-button {font-size:14px}
+  .mp-bd-accordions summary {min-height:48px;font-size:15px}
   .mp-bd-accordions {margin-top:2px}
 }
 @media(max-width:360px) {
   .mp-bd-container {padding-inline:16px}
-  .mp-bd-drag-hint {font-size:10px}
-  .mp-bd-view-switch button {padding-inline:9px}
+  .mp-bd-drag-hint {font-size:11px}
+  .mp-bd-view-switch button {padding-inline:9px;font-size:12px}
   .mp-bd-stage {height:200px}
 }
 @media(min-width:768px) and (max-height:760px) {

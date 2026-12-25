@@ -66,7 +66,7 @@ export function CatalogueExperience({ category, searchPage = false, initialQuery
   return <div className="shell section-space pt-10 md:pt-14">
     <div className="border-b border-line pb-8">
       <p className="eyebrow muted">{searchPage ? "Find a publication" : "MagentaPress catalogue"}</p>
-      <h1 className="editorial-title mt-4 max-w-4xl text-5xl md:text-6xl">{heading}</h1>
+      <h1 className="type-page-title mt-4 max-w-4xl">{heading}</h1>
       {description && <p className="mt-5 max-w-2xl muted">{description}</p>}
     </div>
     <form className="flex flex-col gap-3 py-6 sm:flex-row" onSubmit={event => { event.preventDefault(); setPage(1); syncUrl({ q: query.trim() }); }}>

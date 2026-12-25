@@ -43,7 +43,7 @@ export function EbooksPageView({ page }: { page: ContentPage }) {
     <section className="border-b border-line bg-surface">
       <div className="shell py-12 text-center md:py-16">
         <p className="eyebrow text-action">MagentaPress · Digital library</p>
-        <h1 className="editorial-title mx-auto mt-4 max-w-2xl text-5xl md:text-6xl">{page.title}</h1>
+        <h1 className="type-page-title mx-auto mt-4 max-w-2xl">{page.title}</h1>
         <p className="mx-auto mt-5 max-w-xl text-lg leading-8 muted">{intro}</p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-sm muted">
           <span className="flex items-center gap-2"><Tablet size={17} className="text-action" />Kindle editions</span>
@@ -64,7 +64,7 @@ export function EbooksPageView({ page }: { page: ContentPage }) {
               {cover ? <Image src={imageUrl(cover)} alt={`${title} cover`} fill sizes="110px" className="object-contain" /> : <BookOpen className="absolute inset-0 m-auto muted" size={30} />}
             </div>
             <div>
-              <h2 className="editorial-title max-w-2xl text-2xl leading-snug md:text-3xl">{title}</h2>
+              <h2 className="type-book-title max-w-2xl">{title}</h2>
               <p className="mt-2 text-sm muted">Kindle edition · available on Amazon in your region</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {entry.countries.map(country => <a key={country} href={kindleSearch(country, query)} target="_blank" rel="noreferrer" className="group inline-flex min-h-11 items-center gap-2 border border-line px-4 text-sm transition-colors hover:border-action hover:text-action">

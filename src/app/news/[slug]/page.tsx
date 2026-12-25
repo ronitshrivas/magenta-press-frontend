@@ -60,7 +60,7 @@ export default async function NewsArticlePage({
               {post.tags.map(tag => (
                 <span
                   key={tag}
-                  className="inline-flex h-6 items-center rounded-full border border-line bg-surface/60 px-3 eyebrow text-[10px] text-action"
+                  className="inline-flex h-7 items-center rounded-full border border-line bg-surface/60 px-3 eyebrow text-action"
                 >
                   {tag}
                 </span>
@@ -68,12 +68,12 @@ export default async function NewsArticlePage({
             </div>
           )}
 
-          <h1 className="editorial-title mt-5 text-[2.25rem] leading-[1.08] tracking-[-0.022em] sm:text-5xl">
+          <h1 className="type-page-title mt-5">
             {post.title}
           </h1>
 
           {post.excerpt && (
-            <p className="mx-auto mt-5 max-w-[60ch] font-editorial text-lg leading-relaxed muted sm:text-[1.22rem]">
+            <p className="type-body mx-auto mt-5 max-w-[60ch] muted sm:text-[1.125rem]">
               {post.excerpt}
             </p>
           )}
@@ -144,14 +144,14 @@ export default async function NewsArticlePage({
       {/* Related Stories */}
       {related.length > 0 && (
         <section aria-label="More stories" className="mx-auto mt-16 max-w-[960px] border-t border-line pt-10 md:mt-20">
-          <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+          <div className="mb-7 flex flex-col items-start gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
             <div>
-              <p className="eyebrow text-[10px] text-action">Keep reading</p>
-              <h2 className="editorial-title mt-2 text-2xl md:text-3xl">More from MagentaPress</h2>
+              <p className="eyebrow text-action">Keep reading</p>
+              <h2 className="type-section mt-2">More from MagentaPress</h2>
             </div>
             <Link
               href="/news"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-action transition-colors hover:text-ink"
+              className="inline-flex items-center gap-1.5 text-[15px] font-medium text-action transition-colors hover:text-ink"
             >
               <span>All stories</span>
               <ArrowRight size={14} />

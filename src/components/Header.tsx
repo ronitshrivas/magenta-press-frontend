@@ -4,15 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronRight, Home, Mail, Menu, Newspaper, Search, ShoppingBag, UserRound, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 
 const navigation = [
-  { href: "/shop/books", label: "Books" },
-  { href: "/news", label: "News" },
-  { href: "/enquiry", label: "Enquiry" },
-  { href: "/page/about", label: "About Us" }
+  { href: "/shop/books", label: "Books", icon: BookOpen },
+  { href: "/news", label: "News", icon: Newspaper },
+  { href: "/enquiry", label: "Enquiry", icon: Mail },
+  { href: "/page/about", label: "About Us", icon: Users }
 ];
 
 export function Header() {
@@ -52,8 +52,8 @@ export function Header() {
 
   return <>
     {/* Announcement strip hidden on request.
-    <div className="bg-ink px-4 py-2 text-center text-xs tracking-wide text-paper">
-      {cms.announcement} <Link href="/page/shipping-and-delivery-policy" className="ml-2 underline underline-offset-4">Delivery information</Link>
+    <div className="bg-ink px-4 py-2 text-center text-xs leading-relaxed tracking-wide text-paper">
+      {cms.announcement} <Link href="/page/shipping-and-delivery-policy" className="ml-2 whitespace-nowrap underline underline-offset-4">Delivery information</Link>
     </div>
     */}
     <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
@@ -63,14 +63,14 @@ export function Header() {
           <Image src="/assets/logos/magentapress-logo.png" alt="" width={45} height={45} priority />
           <span className="hidden text-sm font-medium tracking-[.17em] sm:block">MAGENTAPRESS</span>
         </Link>
-        <nav className="hidden items-center gap-8 text-sm md:flex" aria-label="Primary navigation">
+        <nav className="hidden items-center gap-8 font-editorial text-[17px] md:flex" aria-label="Primary navigation">
           {navigation.map(item => <Link key={item.href} href={item.href} className={`py-3 transition-colors hover:text-action ${pathname === item.href ? "text-action" : ""}`}>{item.label}</Link>)}
         </nav>
         <div className="flex items-center">
           <button className="icon-button" onClick={() => setSearchOpen(true)} aria-label="Search books"><Search size={20} /></button>
           <Link className="icon-button hidden sm:inline-flex" href={user ? "/account" : "/login"} aria-label={user ? "Your account" : "Sign in"}><UserRound size={20} /></Link>
           <Link className="icon-button relative" href="/cart" aria-label={`Cart with ${cartCount} items`}><ShoppingBag size={20} />
-            <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center bg-action px-1 text-[10px] font-medium text-paper">{cartCount}</span>
+            <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center bg-action px-1 text-[11px] font-medium leading-none text-paper">{cartCount}</span>
           </Link>
         </div>
       </div>
@@ -95,12 +95,38 @@ export function Header() {
       </>}
       {menuOpen && <>
         <motion.button aria-label="Close navigation" className="drawer-backdrop" onClick={() => setMenuOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-        <motion.aside role="dialog" aria-modal="true" aria-label="Navigation" className="drawer-panel p-6" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ duration: .2, ease: "easeOut" }}>
+        <motion.aside role="dialog" aria-modal="true" aria-label="Navigation" className="drawer-panel flex flex-col p-6" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ duration: .2, ease: "easeOut" }}>
           <div className="flex items-center justify-between"><Image src="/assets/logos/magentapress-logo.png" alt="MagentaPress" width={48} height={48} /><button className="icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X /></button></div>
-          <nav className="mt-12 divide-y divide-line" aria-label="Mobile navigation">
-            {[{ href: "/", label: "Home" }, ...navigation, { href: user ? "/account" : "/login", label: user ? "Your account" : "Login / Join" }].map(item => <Link key={item.href} href={item.href} className="flex min-h-16 items-center justify-between font-editorial text-3xl">{item.label}<ArrowRight size={18} /></Link>)}
+          <nav className="mt-8 divide-y divide-line/70 border-b border-line/70" aria-label="Mobile navigation">
+            {[{ href: "/", label: "Home", icon: Home }, ...navigation, { href: user ? "/account" : "/login", label: user ? "Your account" : "Login / Join", icon: UserRound }].map(item => {
+              const Icon = item.icon;
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`group flex min-h-[58px] items-center justify-between gap-4 py-3.5 font-editorial text-[22px] font-normal leading-tight tracking-[-0.012em] transition-colors hover:text-action ${active ? "text-action" : "text-ink"}`}
+                >
+                  <span className="flex min-w-0 items-center gap-4">
+                    <Icon
+                      size={19}
+                      strokeWidth={1.4}
+                      className={`shrink-0 transition-colors group-hover:text-action ${active ? "text-action" : "text-ink/80"}`}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 leading-tight">{item.label}</span>
+                  </span>
+                  <ChevronRight
+                    size={17}
+                    strokeWidth={1.6}
+                    className={`shrink-0 transition-colors group-hover:text-action ${active ? "text-action" : "text-ink/75"}`}
+                    aria-hidden="true"
+                  />
+                </Link>
+              );
+            })}
           </nav>
-          <p className="absolute bottom-8 left-6 right-6 text-sm muted">Thoughtfully published. Carefully produced.</p>
+          <p className="mt-auto pt-8 text-[15px] leading-relaxed muted">Thoughtfully published. Carefully produced.</p>
         </motion.aside>
       </>}
     </AnimatePresence>

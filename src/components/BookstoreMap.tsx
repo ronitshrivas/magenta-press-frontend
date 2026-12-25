@@ -20,7 +20,7 @@ export function BookstoreMap() {
   return <div className="shell section-space">
     <header className="max-w-3xl">
       <p className="eyebrow text-action">Find MagentaPress in person</p>
-      <h1 className="editorial-title mt-4 text-5xl md:text-6xl">Bookstores</h1>
+      <h1 className="type-page-title mt-4">Bookstores</h1>
       <p className="mt-5 muted">Tap a city on the map to see its stores. Names were publicly listed by MagentaPress; addresses and current stock were not published, so contact the store before visiting.</p>
     </header>
 
@@ -62,7 +62,7 @@ export function BookstoreMap() {
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-5">
           <div>
             <p className="eyebrow muted">{region.stores.length} {region.stores.length === 1 ? "store" : "stores"}</p>
-            <h2 className="editorial-title mt-2 text-4xl">{region.name}</h2>
+            <h2 className="type-section mt-2">{region.name}</h2>
           </div>
           <span className="flex items-center gap-2 text-sm muted"><MapPin size={15} className="text-action" />Tap another city to compare</span>
         </div>

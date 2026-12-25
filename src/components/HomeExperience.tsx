@@ -35,17 +35,17 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
     </section>
 
     <section className="shell py-14 md:py-20" aria-labelledby="home-news-heading">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
-        <div>
-          <p className="eyebrow text-[10px] text-action">From MagentaPress</p>
-          <h2 id="home-news-heading" className="editorial-title mt-2 text-3xl md:text-4xl">News & stories</h2>
+      <div className="flex flex-col items-start gap-2.5 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div className="min-w-0">
+          <p className="eyebrow text-action">From MagentaPress</p>
+          <h2 id="home-news-heading" className="type-section mt-2">News & stories</h2>
         </div>
         <Link
           href="/news"
-          className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium uppercase tracking-[0.12em] text-action transition-colors hover:text-ink"
+          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 text-[15px] font-medium text-action transition-colors hover:text-ink"
         >
           <span>View all stories</span>
-          <ArrowRight size={14} />
+          <ArrowRight size={15} />
         </Link>
       </div>
 
@@ -65,26 +65,26 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
                 />
                 <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                   {leadStory.tags.slice(0, 2).map(tag => (
-                    <span key={tag} className="eyebrow text-[10px] text-action">{tag}</span>
+                    <span key={tag} className="eyebrow text-action">{tag}</span>
                   ))}
                   {leadStory.publishedAt && (
-                    <span className="text-[11px] muted">
+                    <span className="text-[13px] muted">
                       {leadStory.tags.length > 0 ? "· " : ""}
                       {formatNewsDate(leadStory.publishedAt)}
                     </span>
                   )}
                 </div>
-                <h3 className="editorial-title mt-2 text-2xl leading-[1.16] transition-colors group-hover:text-action sm:text-[1.75rem]">
+                <h3 className="type-book-title mt-2 transition-colors group-hover:text-action">
                   {leadStory.title}
                 </h3>
                 {leadStory.excerpt && (
-                  <p className="mt-2.5 line-clamp-2 text-sm leading-6 muted">{leadStory.excerpt}</p>
+                  <p className="mt-2.5 line-clamp-2 type-body muted">{leadStory.excerpt}</p>
                 )}
-                <div className="mt-4 flex items-center justify-between gap-2 text-xs muted">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[14px] muted">
                   <span>{leadStory.author || "MagentaPress"}</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-action">
+                  <span className="inline-flex items-center gap-1.5 text-[15px] font-medium text-action">
                     Read story
-                    <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                    <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </div>
               </Link>
@@ -96,7 +96,7 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
                 <article key={post.id} className="group py-5 first:pt-5 lg:first:pt-0">
                   <Link
                     href={`/news/${post.slug}`}
-                    className="grid grid-cols-[108px_1fr] items-start gap-4 sm:grid-cols-[164px_1fr] sm:gap-5"
+                    className="grid grid-cols-[100px_1fr] items-start gap-4 sm:grid-cols-[164px_1fr] sm:gap-5"
                   >
                     <NewsCover
                       src={post.coverImage}
@@ -104,32 +104,32 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
                       title={post.title}
                       tag={post.tags[0]}
                       aspect="aspect-[4/3]"
-                      sizes="(max-width: 640px) 108px, 164px"
+                      sizes="(max-width: 640px) 100px, 164px"
                     />
                     <div className="flex min-w-0 flex-col">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         {post.tags.slice(0, 1).map(tag => (
-                          <span key={tag} className="eyebrow text-[10px] text-action">{tag}</span>
+                          <span key={tag} className="eyebrow text-action">{tag}</span>
                         ))}
                         {post.publishedAt && (
-                          <span className="text-[11px] muted">
+                          <span className="text-[12px] muted">
                             {post.tags.length > 0 ? "· " : ""}
                             {formatNewsDate(post.publishedAt)}
                           </span>
                         )}
                       </div>
-                      <h3 className="editorial-title mt-1.5 line-clamp-2 text-lg leading-snug transition-colors group-hover:text-action sm:text-[1.2rem]">
+                      <h3 className="editorial-title mt-1.5 line-clamp-2 text-[1.25rem] leading-snug transition-colors group-hover:text-action sm:text-[1.35rem]">
                         {post.title}
                       </h3>
                       {post.excerpt && (
-                        <p className="mt-1.5 hidden line-clamp-2 text-[13px] leading-5 muted sm:block">
+                        <p className="mt-1.5 hidden line-clamp-2 text-[15px] leading-6 muted sm:block">
                           {post.excerpt}
                         </p>
                       )}
-                      <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] muted">
+                      <div className="mt-2.5 flex items-center justify-between gap-2 text-[13px] muted">
                         <span className="truncate">{post.author || "MagentaPress"}</span>
                         <ArrowUpRight
-                          size={14}
+                          size={15}
                           className="shrink-0 text-action transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                           aria-hidden="true"
                         />
@@ -152,44 +152,44 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
                 sizes="(max-width: 768px) 100vw, 48vw"
               />
             </Link>
-            <div className="md:col-span-6">
+            <div className="min-w-0 md:col-span-6">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 {leadStory.tags.slice(0, 2).map(tag => (
-                  <span key={tag} className="eyebrow text-[10px] text-action">{tag}</span>
+                  <span key={tag} className="eyebrow text-action">{tag}</span>
                 ))}
                 {leadStory.publishedAt && (
-                  <span className="text-[11px] muted">{formatNewsDate(leadStory.publishedAt)}</span>
+                  <span className="text-[13px] muted">{formatNewsDate(leadStory.publishedAt)}</span>
                 )}
               </div>
               <Link href={`/news/${leadStory.slug}`} className="mt-2.5 block">
-                <h3 className="editorial-title text-2xl leading-[1.15] transition-colors group-hover:text-action sm:text-3xl">
+                <h3 className="type-book-title transition-colors group-hover:text-action">
                   {leadStory.title}
                 </h3>
                 {leadStory.excerpt && (
-                  <p className="mt-3 line-clamp-3 text-sm leading-6 muted">{leadStory.excerpt}</p>
+                  <p className="mt-3 line-clamp-3 type-body muted">{leadStory.excerpt}</p>
                 )}
               </Link>
               <Link
                 href={`/news/${leadStory.slug}`}
-                className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-action hover:text-ink"
+                className="mt-5 inline-flex items-center gap-1.5 text-[15px] font-medium text-action hover:text-ink"
               >
                 <span>Read story</span>
-                <ArrowRight size={14} />
+                <ArrowRight size={15} />
               </Link>
             </div>
           </article>
         )
       ) : (
-        <p className="py-10 text-sm muted">No stories have been published yet.</p>
+        <p className="py-10 type-body muted">No stories have been published yet.</p>
       )}
     </section>
 
     <section className="border-y border-line bg-surface">
-      <div className="shell py-12 text-center md:py-20">
-        <p className="eyebrow">About Sri M</p>
-        <blockquote className="editorial-title mx-auto mt-5 max-w-3xl text-4xl leading-tight md:text-5xl">“Spiritual evolution is not diverse from regular living.”</blockquote>
-        <p className="mx-auto mt-6 max-w-lg muted">Spiritual guide, social reformer and educationist, Sri M’s transformational journey — from a young boy to a living yogi — is a fascinating story of discipline, inquiry and service.</p>
-        <Link href="/page/about" className="button button-secondary mt-8">Read his story<ArrowRight size={16} /></Link>
+      <div className="shell py-14 text-center md:py-20">
+        <p className="eyebrow text-action">About Sri M</p>
+        <blockquote className="type-quote mx-auto mt-4 max-w-3xl">“Spiritual evolution is not diverse from regular living.”</blockquote>
+        <p className="type-body mx-auto mt-5 max-w-lg muted">Spiritual guide, social reformer and educationist, Sri M’s transformational journey — from a young boy to a living yogi — is a fascinating story of discipline, inquiry and service.</p>
+        <Link href="/page/about" className="button button-secondary mt-7">Read his story<ArrowRight size={16} /></Link>
       </div>
     </section>
   </>;

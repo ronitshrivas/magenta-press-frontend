@@ -45,8 +45,8 @@ export function CheckoutClient() {
     return () => { active = false; };
   }, [user, cart, pincode]);
   if (!hydrated) return <div className="book-loader-pageview" aria-busy="true"><BookLoader size="lg" label="Loading checkout" /></div>;
-  if (!user) return <div className="narrow-shell section-space text-center"><LockKeyhole className="mx-auto muted" /><h1 className="editorial-title mt-6 text-5xl">Sign in to check out.</h1><p className="mt-4 muted">Your cart will remain here while you sign in or create an account.</p><Link href="/login?next=/checkout" className="button button-primary mt-7">Sign in or register</Link></div>;
-  if (!cart.length) return <div className="narrow-shell section-space text-center"><ShoppingBag className="mx-auto muted" /><h1 className="editorial-title mt-6 text-5xl">Your cart is empty.</h1><Link href="/shop/books" className="button button-primary mt-7">Browse books</Link></div>;
+  if (!user) return <div className="narrow-shell section-space text-center"><LockKeyhole className="mx-auto muted" /><h1 className="type-page-title mt-6">Sign in to check out.</h1><p className="type-body mt-4 muted">Your cart will remain here while you sign in or create an account.</p><Link href="/login?next=/checkout" className="button button-primary mt-7">Sign in or register</Link></div>;
+  if (!cart.length) return <div className="narrow-shell section-space text-center"><ShoppingBag className="mx-auto muted" /><h1 className="type-page-title mt-6">Your cart is empty.</h1><Link href="/shop/books" className="button button-primary mt-7">Browse books</Link></div>;
   const subtotal = quote?.subtotalMinor ?? cartSubtotal(cart);
   const shippingCost = quote?.shippingMinor ?? calculateShipping(subtotal, shipping);
   const submit = async (values: FormValues) => {
@@ -63,7 +63,7 @@ export function CheckoutClient() {
   return <div className="shell section-space pt-10">
     <Link href="/cart" className="mb-7 inline-flex min-h-11 items-center gap-2 text-sm muted"><ArrowLeft size={15} />Back to cart</Link>
     <div className="grid gap-12 lg:grid-cols-[1fr_360px]">
-      <div><p className="eyebrow muted">Secure checkout</p><h1 className="editorial-title mt-4 text-5xl">Delivery details</h1><p className="mt-4 text-sm muted">Ordering as <span className="text-ink">{user.email}</span></p>
+      <div><p className="eyebrow muted">Secure checkout</p><h1 className="type-page-title mt-4">Delivery details</h1><p className="mt-4 text-sm muted">Ordering as <span className="text-ink">{user.email}</span></p>
         <form onSubmit={handleSubmit(submit)} className="mt-9" noValidate>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Full name" error={errors.fullName?.message}><input {...register("fullName")} className="input" autoComplete="name" /></Field>

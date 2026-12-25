@@ -84,14 +84,14 @@ export function Footer() {
           <section className="min-w-0 lg:col-span-5" aria-labelledby={newsletterId}>
             <div className="mb-4 flex items-center gap-3 text-[#8D2450]">
               <Mail size={22} strokeWidth={1.6} aria-hidden="true" />
-              <p className="text-[11px] font-semibold uppercase tracking-[0.15em] sm:text-xs">
+              <p className="eyebrow">
                 The MagentaPress letter
               </p>
             </div>
 
             <h2
               id={newsletterId}
-              className="editorial-title max-w-xl text-[clamp(1.875rem,3vw,2.75rem)] leading-[1.15]"
+              className="type-section max-w-xl"
             >
               New books, new translations, considered voices.
             </h2>
@@ -113,12 +113,12 @@ export function Footer() {
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="Your email address"
                 disabled={busy}
-                className="min-h-12 w-full min-w-0 flex-1 rounded-[4px] border border-[#A99B8B] bg-transparent px-4 text-base text-[#242019] placeholder:text-[#6C6258] focus:z-10 focus:border-[#8D2450] focus:outline focus:outline-2 focus:outline-[#8D2450] sm:rounded-r-none sm:text-sm"
+                className="min-h-12 w-full min-w-0 flex-1 rounded-[4px] border border-[#A99B8B] bg-transparent px-4 text-base text-[#242019] placeholder:text-[#6C6258] focus:z-10 focus:border-[#8D2450] focus:outline focus:outline-2 focus:outline-[#8D2450] sm:rounded-r-none"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className={`flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-[4px] bg-[#8D2450] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#701B3F] disabled:cursor-wait disabled:opacity-70 sm:rounded-l-none ${focusStyle}`}
+                className={`flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-[4px] bg-[#8D2450] px-5 text-[length:var(--type-button)] font-semibold text-white transition-colors hover:bg-[#701B3F] disabled:cursor-wait disabled:opacity-70 sm:rounded-l-none ${focusStyle}`}
               >
                 {busy ? (
                   <>
@@ -145,7 +145,7 @@ export function Footer() {
                 className={index === 2 ? "col-span-2 lg:col-span-1" : "min-w-0"}
                 aria-label={group.title}
               >
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-[#8D2450] lg:mb-4">
+                <h3 className="eyebrow mb-2 text-[#8D2450] lg:mb-4">
                   {group.title}
                 </h3>
                 <ul className={index === 2 ? "grid grid-cols-2 gap-x-6 lg:block" : ""}>
@@ -153,7 +153,7 @@ export function Footer() {
                     <li key={link.href} className="min-w-0">
                       <Link
                         href={link.href}
-                        className={`flex min-h-11 w-fit items-center py-2 text-sm leading-relaxed lg:min-h-10 lg:text-[15px] ${textLinkStyle}`}
+                        className={`type-footer-link flex min-h-11 w-fit items-center py-2 lg:min-h-10 ${textLinkStyle}`}
                       >
                         {link.label}
                       </Link>
@@ -167,7 +167,7 @@ export function Footer() {
 
         {/* Contact and social media */}
         <div className="flex flex-col gap-6 border-t border-[#C8BDAD] py-7 lg:flex-row lg:items-center lg:justify-between">
-          <address className="flex min-w-0 flex-col gap-3 text-sm not-italic">
+          <address className="flex min-w-0 flex-col gap-3 text-[length:var(--type-footer-link)] not-italic">
             <a href="mailto:info@magentapress.in" className={`flex w-fit max-w-full items-center gap-3 py-1 ${textLinkStyle}`}>
               <Mail size={19} strokeWidth={1.6} className="shrink-0 text-[#8D2450]" aria-hidden="true" />
               <span className="break-all sm:break-normal">info@magentapress.in</span>
@@ -191,7 +191,7 @@ export function Footer() {
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`flex min-h-11 items-center gap-2 text-[13px] sm:text-sm ${textLinkStyle}`}
+                className={`type-footer-link flex min-h-11 items-center gap-2 ${textLinkStyle}`}
               >
                 <Icon size={19} strokeWidth={1.6} className="shrink-0 text-[#8D2450]" aria-hidden="true" />
                 <span>{label}</span>

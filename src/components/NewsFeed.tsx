@@ -53,9 +53,9 @@ export function NewsFeed({
       <header className="border-b border-line pb-6 md:pb-7">
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="max-w-xl">
-            <p className="eyebrow text-[10px] text-action">From MagentaPress</p>
-            <h1 className="editorial-title mt-2.5 text-4xl md:text-5xl">News & stories</h1>
-            <p className="mt-2.5 text-sm leading-6 muted md:text-[15px]">
+            <p className="eyebrow text-action">From MagentaPress</p>
+            <h1 className="type-page-title mt-2.5">News & stories</h1>
+            <p className="type-body mt-2.5 muted">
               Dispatches, new releases, events, and essays from the press.
             </p>
           </div>
@@ -122,8 +122,8 @@ export function NewsFeed({
       {/* Content states */}
       {items.length === 0 ? (
         <div className="mx-auto max-w-lg py-16 text-center md:py-24">
-          <p className="eyebrow text-[10px] text-action">The journal</p>
-          <h2 className="editorial-title mt-3 text-3xl">
+          <p className="eyebrow text-action">The journal</p>
+          <h2 className="type-section mt-3">
             {unavailable ? "News is temporarily unavailable." : "No stories published yet."}
           </h2>
           <p className="mt-3 text-sm leading-6 muted">
@@ -164,37 +164,37 @@ export function NewsFeed({
 
                 <div className="flex flex-col lg:col-span-5">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <span className="inline-flex items-center gap-1.5 eyebrow text-[10px] text-action">
+                    <span className="inline-flex items-center gap-1.5 eyebrow text-action">
                       <span className="h-1.5 w-1.5 rounded-full bg-action" aria-hidden="true" />
                       Latest
                     </span>
                     {featured.tags.slice(0, 2).map(tag => (
-                      <span key={tag} className="eyebrow text-[10px] muted">
+                      <span key={tag} className="eyebrow muted">
                         {tag}
                       </span>
                     ))}
                   </div>
 
                   <Link href={`/news/${featured.slug}`} className="mt-3 block">
-                    <h2 className="editorial-title text-[1.95rem] leading-[1.1] tracking-[-0.02em] transition-colors group-hover:text-action sm:text-[2.35rem]">
+                    <h2 className="type-book-title transition-colors group-hover:text-action">
                       {featured.title}
                     </h2>
                     {featured.excerpt && (
-                      <p className="mt-3.5 line-clamp-3 text-[15px] leading-relaxed muted">
+                      <p className="type-body mt-3.5 line-clamp-3 muted">
                         {featured.excerpt}
                       </p>
                     )}
                   </Link>
 
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
-                    <p className="text-xs muted">
+                    <p className="text-[14px] muted">
                       <span className="font-medium text-ink">{featured.author || "MagentaPress"}</span>
                       {featured.publishedAt ? ` · ${formatNewsDate(featured.publishedAt)}` : ""}
                       {featured.excerpt ? ` · ${estimateReadTime(featured.excerpt)}` : ""}
                     </p>
                     <Link
                       href={`/news/${featured.slug}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-action transition-colors hover:text-ink"
+                      className="inline-flex items-center gap-1.5 text-[15px] font-medium text-action transition-colors hover:text-ink"
                     >
                       <span>Read story</span>
                       <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -227,24 +227,24 @@ export function NewsFeed({
                       <div className="mb-4 flex-1">
                         <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                           {post.tags.slice(0, 2).map(tag => (
-                            <span key={tag} className="eyebrow text-[10px] text-action">
+                            <span key={tag} className="eyebrow text-action">
                               {tag}
                             </span>
                           ))}
                           {post.publishedAt && (
-                            <span className="text-[11px] muted">
+                            <span className="text-[12px] muted">
                               {post.tags.length > 0 ? "· " : ""}
                               {formatNewsDate(post.publishedAt)}
                             </span>
                           )}
                         </div>
 
-                        <h3 className="editorial-title mt-2 text-[1.35rem] leading-[1.2] tracking-[-0.015em] transition-colors group-hover:text-action">
+                        <h3 className="editorial-title mt-2 text-[1.45rem] leading-[1.2] tracking-[-0.015em] transition-colors group-hover:text-action">
                           {post.title}
                         </h3>
 
                         {post.excerpt && (
-                          <p className="mt-2 line-clamp-2 text-[13.5px] leading-6 muted">
+                          <p className="mt-2 line-clamp-2 text-[15px] leading-6 muted">
                             {post.excerpt}
                           </p>
                         )}

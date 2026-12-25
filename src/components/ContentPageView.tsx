@@ -37,7 +37,7 @@ export function ContentPageView({ initialPage, sriMPage }: { initialPage: Conten
     <header className="border-b border-line bg-surface">
       <div className="shell py-12 text-center md:py-16">
         <p className="eyebrow text-action">MagentaPress</p>
-        <h1 className="editorial-title mx-auto mt-4 max-w-3xl text-5xl md:text-6xl">{page.title}</h1>
+        <h1 className="type-page-title mx-auto mt-4 max-w-3xl">{page.title}</h1>
         {page.shortDescription && <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 muted">{page.shortDescription}</p>}
       </div>
     </header>
@@ -45,7 +45,7 @@ export function ContentPageView({ initialPage, sriMPage }: { initialPage: Conten
       <div className="mx-auto max-w-3xl">
         <div className="space-y-6 text-[17px] leading-8">
           {paragraphs.length ? paragraphs.map((paragraph, index) => isHeading(paragraph)
-            ? <h2 key={index} className="editorial-title pt-6 text-3xl">{paragraph}</h2>
+            ? <h2 key={index} className="type-book-title pt-6">{paragraph}</h2>
             : <Paragraph key={index} text={paragraph} />)
             : <p className="muted">No additional public content was available for this page.</p>}
         </div>

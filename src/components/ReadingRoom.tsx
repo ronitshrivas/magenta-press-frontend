@@ -572,7 +572,7 @@ const CATALOGUE_CSS = `
   --rc-radius: 8px;
   --rc-panel-radius: 14px;
   --rc-focus: #8d2450;
-  font-family: var(--font-sans, Arial), sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
   color: var(--rc-ink);
 }
 .rr-catalogue *, .rr-catalogue-dialog *, .rr-catalogue-empty * { box-sizing: border-box; }
@@ -720,7 +720,7 @@ const CATALOGUE_CSS = `
   flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
   gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--rc-line);
 }
-.rr-catalogue-dialog-head h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 27px; font-weight: 400; line-height: 1.15; margin: 0; }
+.rr-catalogue-dialog-head h2 { font-family: var(--font-editorial), Georgia, serif; font-size: var(--type-book-title); font-weight: 400; line-height: 1.15; margin: 0; }
 .rr-catalogue-dialog-head p { color: var(--rc-muted); font-size: 13px; margin: 6px 0 0; line-height: 1.4; }
 .rr-catalogue-dialog-close { margin: 0; }
 .rr-catalogue-dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 20px; display: grid; gap: 18px; }
@@ -741,8 +741,8 @@ const CATALOGUE_CSS = `
   width: 56px; height: 56px; display: grid; place-items: center;
   border: 1px solid #dec3d0; border-radius: 50%; background: var(--rc-tint); color: var(--rc-accent); margin-bottom: 4px;
 }
-.rr-catalogue-empty h2 { font: 400 clamp(26px,3vw,34px)/1.2 Georgia, 'Times New Roman', serif; margin: 0; }
-.rr-catalogue-empty p { color: var(--rc-muted); max-width: 420px; font-size: 14px; line-height: 1.6; margin: 0 0 4px; }
+.rr-catalogue-empty h2 { font-family: var(--font-editorial), Georgia, serif; font-weight: 400; font-size: var(--type-book-title); line-height: var(--leading-book); margin: 0; }
+.rr-catalogue-empty p { color: var(--rc-muted); max-width: 420px; font-size: var(--type-body); line-height: 1.6; margin: 0 0 4px; }
 @media (max-width: 1199px) {
   .rr-catalogue-panel { padding: 16px 18px; }
   .rr-catalogue-fields { flex-wrap: wrap; gap: 10px 14px; }
@@ -769,7 +769,7 @@ const CATALOGUE_CSS = `
   .rr-catalogue-mobile-actions { display: none; }
   .rr-catalogue-desktop-sort { display: flex; gap: 0; }
   .rr-catalogue-desktop-sort > .rr-catalogue-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-  .rr-catalogue-desktop-sort .rr-catalogue-select { width: 112px; min-height: 34px; padding: 0 25px 0 9px; border-color: var(--rc-line); border-radius: 8px; background: var(--rc-surface); font-size: 12px; }
+  .rr-catalogue-desktop-sort .rr-catalogue-select { width: 124px; min-height: 36px; padding: 0 25px 0 9px; border-color: var(--rc-line); border-radius: 8px; background: var(--rc-surface); font-size: 13px; }
   .rr-catalogue-desktop-sort .rr-catalogue-select-wrap > svg { right: 7px; width: 14px; height: 14px; }
   .rr-catalogue-search input { font-size: 16px; }
   .rr-catalogue-active { margin-top: 9px; padding-top: 8px; gap: 6px; }
@@ -781,7 +781,7 @@ const CATALOGUE_CSS = `
 }
 @media (max-width: 480px) {
   .reading-room:not(.rr-home-shelf) > .rr-introduction { display: block; margin-bottom: 16px; padding-bottom: 0; }
-  .reading-room:not(.rr-home-shelf) > .rr-introduction .rr-title { font-size: clamp(42px, 13vw, 56px); }
+  .reading-room:not(.rr-home-shelf) > .rr-introduction .rr-title { font-size: var(--type-hero); }
   .reading-room:not(.rr-home-shelf) > .rr-introduction .rr-interaction-note { display: none; }
   .rr-catalogue { margin-bottom: 16px; }
   .rr-catalogue-panel { padding: 10px; }
@@ -790,9 +790,9 @@ const CATALOGUE_CSS = `
   .rr-catalogue-view > svg { width: 15px; height: 15px; }
   .rr-catalogue-result-actions { flex: 1; }
   .rr-catalogue-view-group { flex: 1; justify-content: space-between; }
-  .rr-catalogue-count { font-size: 12px; }
+  .rr-catalogue-count { font-size: 13px; }
   .rr-catalogue-empty { min-height: 250px; padding: 24px 16px; }
-  .rr-catalogue-empty p { font-size: 14px; }
+  .rr-catalogue-empty p { font-size: var(--type-body); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .rr-catalogue button, .rr-catalogue select, .rr-catalogue-dialog button, .rr-catalogue-dialog select {

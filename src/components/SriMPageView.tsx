@@ -38,10 +38,10 @@ export function SriMPageView({ page }: { page: ContentPage }) {
         </div>
         <div className="md:col-span-7 lg:col-span-8">
           <p className="eyebrow text-action">MagentaPress · The author</p>
-          <h1 className="editorial-title mt-4 text-5xl md:text-6xl">{page.title}</h1>
+          <h1 className="type-page-title mt-4">{page.title}</h1>
           <p className="mt-6 max-w-2xl text-xl leading-9">{paragraphs[0]}</p>
           <blockquote className="mt-8 border-l-2 border-action pl-6">
-            <p className="editorial-title text-3xl leading-tight">“Go to the core. Theories are of no use.”</p>
+            <p className="type-quote">“Go to the core. Theories are of no use.”</p>
             <cite className="mt-3 block text-sm not-italic muted">Sri M, on the mystical heart of all religions</cite>
           </blockquote>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -56,7 +56,7 @@ export function SriMPageView({ page }: { page: ContentPage }) {
       <div className="grid items-start gap-10 lg:grid-cols-12">
         <div className="lg:sticky lg:top-28 lg:col-span-4">
           <p className="eyebrow muted">The journey</p>
-          <h2 className="editorial-title mt-3 text-4xl md:text-5xl">From a young boy to a living yogi</h2>
+          <h2 className="type-section mt-3">From a young boy to a living yogi</h2>
           <dl className="mt-8 space-y-4 border-t border-line pt-6">
             {[
               ["1949", "Born in Thiruvananthapuram, Kerala"],
@@ -79,7 +79,7 @@ export function SriMPageView({ page }: { page: ContentPage }) {
       <div className="shell section-space">
         <div className="max-w-3xl">
           <p className="eyebrow text-action">Life’s work</p>
-          <h2 className="editorial-title mt-3 text-4xl md:text-5xl">A mission in service of humanity</h2>
+          <h2 className="type-section mt-3">A mission in service of humanity</h2>
           {workIntro && <p className="mt-5 text-lg leading-8 muted">{workIntro}</p>}
         </div>
         <div className="mt-10 grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
@@ -93,7 +93,7 @@ export function SriMPageView({ page }: { page: ContentPage }) {
 
     <section id="sri-m-speaks" className="shell section-space">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="eyebrow text-action">Sri M speaks</p><h2 className="editorial-title mt-3 text-4xl md:text-5xl">In his own words</h2></div>
+        <div><p className="eyebrow text-action">Sri M speaks</p><h2 className="type-section mt-3">In his own words</h2></div>
         <p className="max-w-sm text-sm muted">Conversations on writing, the spiritual path and his message to the world — watch on YouTube.</p>
       </div>
       <div className="mt-9 divide-y divide-line border-y border-line">
@@ -106,7 +106,7 @@ export function SriMPageView({ page }: { page: ContentPage }) {
           </a>;
         })}
       </div>
-      <div className="mt-10 flex items-center gap-3 border border-line bg-surface p-6">
+      <div className="mt-10 flex flex-col items-start gap-4 border border-line bg-surface p-6 sm:flex-row sm:items-center">
         <BookOpen size={22} className="shrink-0 text-action" />
         <p className="flex-1 text-sm leading-7">His memoir <em>Apprenticed to a Himalayan Master</em> and other titles are available in multiple languages and editions.</p>
         <Link href="/shop/books" className="button button-secondary shrink-0">Browse books</Link>

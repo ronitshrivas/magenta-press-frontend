@@ -59,7 +59,7 @@ export function AboutUsPageView({ page, sriMPage }: { page: ContentPage; sriMPag
         </div>
         <div className="lg:col-span-7">
           <p className="eyebrow text-action">MagentaPress</p>
-          <h1 className="editorial-title mt-4 text-5xl md:text-6xl">{page.title}</h1>
+          <h1 className="type-page-title mt-4">{page.title}</h1>
           <div className="mt-7 max-w-2xl space-y-6 text-lg leading-8">
             {paragraphs.map((paragraph, index) => <p key={index} className={index === 0 ? "" : "muted"}>{paragraph}</p>)}
           </div>
@@ -74,7 +74,7 @@ export function AboutUsPageView({ page, sriMPage }: { page: ContentPage; sriMPag
     <section className="shell section-space">
       <div className="max-w-2xl">
         <p className="eyebrow muted">What we stand for</p>
-        <h2 className="editorial-title mt-3 text-4xl md:text-5xl">Books worth reading. Books worth gifting.</h2>
+        <h2 className="type-section mt-3">Books worth reading. Books worth gifting.</h2>
       </div>
       <div className="mt-10 grid gap-px border border-line bg-line md:grid-cols-3">
         {values.map(value => <div key={value.title} className="bg-paper p-7">
@@ -87,7 +87,7 @@ export function AboutUsPageView({ page, sriMPage }: { page: ContentPage; sriMPag
 
     <section className="border-y border-line bg-ink text-paper">
       <div className="shell flex flex-col items-start gap-6 py-12 md:flex-row md:items-center md:justify-between md:py-16">
-        <blockquote className="editorial-title max-w-2xl text-3xl leading-tight md:text-4xl">“A unique and alternate way of looking at life is the hallmark of a genius.”</blockquote>
+        <blockquote className="type-quote max-w-2xl">“A unique and alternate way of looking at life is the hallmark of a genius.”</blockquote>
         <Link href="/shop/books" className="button button-secondary shrink-0 border-paper/40 text-paper hover:border-paper hover:bg-paper hover:text-ink">Start reading<ArrowRight size={16} /></Link>
       </div>
     </section>
@@ -103,10 +103,10 @@ export function AboutUsPageView({ page, sriMPage }: { page: ContentPage; sriMPag
           </div>
           <div className="md:col-span-7 lg:col-span-8">
             <p className="eyebrow text-action">The author behind the press</p>
-            <h2 className="editorial-title mt-4 text-4xl md:text-6xl">About Sri M</h2>
+            <h2 className="type-section mt-4">About Sri M</h2>
             <p className="mt-6 max-w-2xl text-xl leading-9">{sriMParagraphs[0]}</p>
             <blockquote className="mt-8 border-l-2 border-action pl-6">
-              <p className="editorial-title text-3xl leading-tight">“Go to the core. Theories are of no use.”</p>
+              <p className="type-quote">“Go to the core. Theories are of no use.”</p>
               <cite className="mt-3 block text-sm not-italic muted">Sri M, on the mystical heart of all religions</cite>
             </blockquote>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -121,7 +121,7 @@ export function AboutUsPageView({ page, sriMPage }: { page: ContentPage; sriMPag
         <div className="grid items-start gap-10 lg:grid-cols-12">
           <div className="lg:sticky lg:top-28 lg:col-span-4">
             <p className="eyebrow muted">The journey</p>
-            <h3 className="editorial-title mt-3 text-4xl md:text-5xl">From a young boy to a living yogi</h3>
+            <h3 className="type-section mt-3">From a young boy to a living yogi</h3>
             <dl className="mt-8 space-y-4 border-t border-line pt-6">
               {[
                 ["1949", "Born in Thiruvananthapuram, Kerala"],
@@ -144,7 +144,7 @@ export function AboutUsPageView({ page, sriMPage }: { page: ContentPage; sriMPag
         <div className="shell section-space">
           <div className="max-w-3xl">
             <p className="eyebrow text-action">Life’s work</p>
-            <h3 className="editorial-title mt-3 text-4xl md:text-5xl">A mission in service of humanity</h3>
+            <h3 className="type-section mt-3">A mission in service of humanity</h3>
             {workIntro && <p className="mt-5 text-lg leading-8 muted">{workIntro}</p>}
           </div>
           <div className="mt-10 grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
@@ -158,13 +158,13 @@ export function AboutUsPageView({ page, sriMPage }: { page: ContentPage; sriMPag
 
       {topics.length > 0 && <section id="sri-m-speaks" className="shell section-space">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div><p className="eyebrow text-action">Sri M speaks</p><h3 className="editorial-title mt-3 text-4xl md:text-5xl">In his own words</h3></div>
+          <div><p className="eyebrow text-action">Sri M speaks</p><h3 className="type-section mt-3">In his own words</h3></div>
           <p className="max-w-sm text-sm muted">Conversations on writing, the spiritual path and his message to the world — watch on YouTube.</p>
         </div>
         <div className="mt-9 divide-y divide-line border-y border-line">
           {topics.map(topic => {
             const cleanTopic = topic.replace(/[–\s]+$/, "");
-            return <a key={topic} href={videoSearchUrl(topic)} target="_blank" rel="noreferrer" className="group flex min-h-20 items-center gap-4 py-4">
+            return <a key={topic} href={videoSearchUrl(topic)} target="_blank" rel="noreferrer" className="group flex min-h-20 flex-wrap items-center gap-3 py-4 sm:flex-nowrap sm:gap-4">
               <span className="grid h-11 w-11 shrink-0 place-items-center border border-line transition-colors group-hover:border-action group-hover:text-action"><Play size={17} /></span>
               <span className="flex-1 font-editorial text-xl leading-snug md:text-2xl">{cleanTopic}</span>
               <span className="flex shrink-0 items-center gap-2 text-sm text-action">Watch video<ArrowUpRight size={15} className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" /></span>

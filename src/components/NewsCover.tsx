@@ -43,7 +43,7 @@ export function NewsCover({
       aria-hidden={alt === "" ? true : undefined}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="eyebrow text-[10px] text-action">{label}</span>
+        <span className="eyebrow text-action">{label}</span>
         <span className="h-px w-8 bg-action/40" />
       </div>
       <p className="editorial-title line-clamp-2 text-lg leading-snug text-ink/75">

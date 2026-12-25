@@ -36,7 +36,7 @@ export function NewsEngagementNotice({ compact = false, nextPath }: { compact?: 
           <span>Comment</span>
         </button>
       </div>
-      <p className={compact ? "mt-1.5 px-2 text-center text-[10px] muted" : "text-xs muted"}>
+      <p className={compact ? "mt-1.5 px-2 text-center text-[11px] muted" : "text-xs muted"}>
         {user ? "Likes and comments are coming soon." : "Sign in to join the conversation."}
       </p>
 
@@ -60,8 +60,8 @@ export function NewsEngagementNotice({ compact = false, nextPath }: { compact?: 
             >
               <X size={16} />
             </button>
-            <p className="eyebrow text-[10px] text-action">Reader community</p>
-            <h2 id="news-login-title" className="editorial-title mt-2.5 text-3xl">Sign in to continue</h2>
+            <p className="eyebrow text-action">Reader community</p>
+            <h2 id="news-login-title" className="type-book-title mt-2.5">Sign in to continue</h2>
             <p className="mt-3 text-sm leading-6 muted">
               Log in to your MagentaPress account to like or comment on stories. Reader discussions will activate as soon as they are enabled.
             </p>

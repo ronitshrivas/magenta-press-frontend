@@ -378,8 +378,8 @@ const AUTH_STYLES = `
   --mp-border: #a79b8b;
   --mp-line: #d0c6b6;
   --mp-error: #9c2633;
-  --mp-serif: var(--font-editorial, Georgia), "Times New Roman", serif;
-  --mp-sans: var(--font-sans, Arial), sans-serif;
+  --mp-serif: var(--font-editorial), Georgia, serif;
+  --mp-sans: var(--font-sans), system-ui, sans-serif;
   background: var(--mp-bg);
   color: var(--mp-ink);
   min-height: 100vh;
@@ -424,15 +424,15 @@ const AUTH_STYLES = `
 .mp-auth-heading-copy { min-width: 0; position: relative; z-index: 1; }
 .mp-auth-heading {
   font-family: var(--mp-serif);
-  font-size: clamp(30px, 7.7vw, 43px);
+  font-size: var(--type-section);
   font-weight: 400;
   line-height: 1.1;
-  letter-spacing: -.045em;
+  letter-spacing: -.025em;
   color: var(--mp-ink);
   margin: 0;
 }
 .mp-auth-subtitle {
-  font-size: 14px;
+  font-size: var(--type-body);
   line-height: 1.5;
   color: var(--mp-muted);
   margin: 9px 0 0;
@@ -555,7 +555,7 @@ const AUTH_STYLES = `
   border: 1px solid var(--mp-brand);
   border-radius: 6px;
   font-family: var(--mp-sans);
-  font-size: 15px;
+  font-size: var(--type-button);
   font-weight: 600;
   line-height: 1.3;
   text-align: center;
@@ -727,7 +727,7 @@ const AUTH_STYLES = `
   .mp-auth-left { padding-inline: 18px; }
   .mp-auth-heading-block { grid-template-columns: minmax(0, 1fr) 80px; gap: 4px; }
   .mp-auth-mobile-art { height: 104px; }
-  .mp-auth-heading { font-size: 30px; }
+  .mp-auth-heading { font-size: clamp(32px, 8.6vw, 38px); }
   .mp-auth-content { padding-top: 24px; }
 }
 @media (prefers-reduced-motion: no-preference) {
