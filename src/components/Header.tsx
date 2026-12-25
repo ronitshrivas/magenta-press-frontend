@@ -16,7 +16,7 @@ const navigation = [
 ];
 
 export function Header() {
-  const { cartCount, products, user } = useStore();
+  const { cartCount, products, user, currency, setCurrency } = useStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -66,7 +66,24 @@ export function Header() {
         <nav className="hidden items-center gap-8 font-editorial text-[17px] md:flex" aria-label="Primary navigation">
           {navigation.map(item => <Link key={item.href} href={item.href} className={`py-3 transition-colors hover:text-action ${pathname === item.href ? "text-action" : ""}`}>{item.label}</Link>)}
         </nav>
-        <div className="flex items-center">
+        <div className="flex items-center gap-1">
+          <div
+            className="hidden items-center rounded-full border border-line bg-surface/60 p-0.5 text-[11px] font-medium sm:inline-flex"
+            role="group"
+            aria-label="Currency"
+          >
+            {(["INR", "USD"] as const).map(code => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={currency === code}
+                onClick={() => setCurrency(code)}
+                className={`rounded-full px-2.5 py-1 transition-colors ${currency === code ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+              >
+                {code === "INR" ? "₹ INR" : "$ USD"}
+              </button>
+            ))}
+          </div>
           <button className="icon-button" onClick={() => setSearchOpen(true)} aria-label="Search books"><Search size={20} /></button>
           <Link className="icon-button hidden sm:inline-flex" href={user ? "/account" : "/login"} aria-label={user ? "Your account" : "Sign in"}><UserRound size={20} /></Link>
           <Link className="icon-button relative" href="/cart" aria-label={`Cart with ${cartCount} items`}><ShoppingBag size={20} />
@@ -126,6 +143,26 @@ export function Header() {
               );
             })}
           </nav>
+          <div className="mt-6 flex items-center justify-between border-b border-line/70 pb-5">
+            <span className="eyebrow text-muted">Currency</span>
+            <div
+              className="inline-flex items-center rounded-full border border-line bg-surface/60 p-0.5 text-xs font-medium"
+              role="group"
+              aria-label="Currency"
+            >
+              {(["INR", "USD"] as const).map(code => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={currency === code}
+                  onClick={() => setCurrency(code)}
+                  className={`min-h-8 rounded-full px-3 transition-colors ${currency === code ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+                >
+                  {code === "INR" ? "₹ INR" : "$ USD"}
+                </button>
+              ))}
+            </div>
+          </div>
           <p className="mt-auto pt-8 text-[15px] leading-relaxed muted">Thoughtfully published. Carefully produced.</p>
         </motion.aside>
       </>}

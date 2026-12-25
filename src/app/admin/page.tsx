@@ -7,7 +7,7 @@ import { useStore } from "@/components/StoreProvider";
 import { useAdminOrders } from "@/hooks/useAdminOrders";
 import { CategoryDonutChart, RevenueOrdersBarChart, VisitorsAreaChart, type TrendPoint } from "@/components/AdminCharts";
 import { formatMoney } from "@/lib/commerce";
-import type { Order } from "@/types";
+import type { AdminDashboardStats, Order } from "@/types";
 import { api } from "@/lib/api";
 import { BookLoader } from "@/components/BookLoader";
 
@@ -70,7 +70,12 @@ export default function AdminDashboard() {
   const [chartStyle, setChartStyle] = useState<"donut" | "pie">("donut");
   const [dailyVisits, setDailyVisits] = useState<DailyVisits[]>([]);
   const [visitorSummary, setVisitorSummary] = useState<VisitorSummary | null>(null);
+  const [dashboardStats, setDashboardStats] = useState<AdminDashboardStats | null>(null);
   const [visitorsLoading, setVisitorsLoading] = useState(true);
+
+  useEffect(() => {
+    api.get<AdminDashboardStats>("admin/dashboard").then(setDashboardStats).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -127,13 +132,15 @@ export default function AdminDashboard() {
   const statusBreakdown = [
     { label: "Delivered", count: orders.filter(order => order.status === "delivered").length, color: "#16A34A" },
     { label: "Shipped", count: orders.filter(order => order.status === "shipped").length, color: "#4F46E5" },
+    { label: "Ready for dispatch", count: orders.filter(order => order.status === "ready_for_dispatch").length, color: "#0284C7" },
+    { label: "Awaiting adjustment", count: orders.filter(order => order.status === "awaiting_adjustment_payment").length, color: "#EA580C" },
     { label: "Processing", count: orders.filter(order => order.status === "processing").length, color: "#2563EB" },
     { label: "Confirmed", count: orders.filter(order => order.status === "confirmed").length, color: "#0F766E" },
     { label: "Payment pending", count: orders.filter(order => order.status === "payment_pending").length, color: "#D97706" },
     { label: "Cancelled", count: orders.filter(order => order.status === "cancelled").length, color: "#DC2626" },
   ];
   const orderSampleTotal = Math.max(orders.length, 1);
-  const openEnquiries = enquiries.filter(item => item.status === "new").length;
+  const openEnquiries = dashboardStats?.openEnquiries ?? enquiries.filter(item => item.status === "new").length;
   const outOfStock = products.filter(product => product.trackInventory && (product.stock ?? 0) <= 0).length;
 
   const handleExport = () => {
@@ -170,8 +177,8 @@ export default function AdminDashboard() {
     },
     {
       label: "Verified product records",
-      value: String(products.length),
-      corner: `${categories.length} categories`,
+      value: String(dashboardStats?.totalProducts ?? products.length),
+      corner: `${dashboardStats?.publishedProducts ?? products.length} published · ${categories.length} cat.`,
       sub: <Link href="/admin/inventory" className="font-medium text-amber-700 hover:underline dark:text-amber-400">{outOfStock} tracked out of stock</Link>,
     },
   ];

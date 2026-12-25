@@ -14,7 +14,8 @@ const PAGE_SHORTCUTS = [
   { href: "/admin/customers", label: "Customers & Roles", hint: "Customer directory & admin permissions" },
   { href: "/admin/inventory", label: "Inventory", hint: "Tracked stock & adjustments" },
   { href: "/admin/content", label: "Homepage & Pages", hint: "CMS content & enquiries" },
-  { href: "/admin/settings", label: "Shipping & Settings", hint: "Rates, pincodes & delivery estimate" },
+  { href: "/admin/settings", label: "Shipping & Settings", hint: "Rates, zones, pincodes & delivery estimate" },
+  { href: "/admin/audit", label: "Audit Log", hint: "Privileged mutations & security trail" },
 ];
 
 export function AdminCommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {

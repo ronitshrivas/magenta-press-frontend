@@ -4,7 +4,8 @@
 // so the rest of the app only ever sees the snake_case forms.
 
 const ENUM_KEYS = new Set([
-  "type", "availability", "status", "paymentStatus", "cancellationStatus", "returnStatus"
+  "type", "availability", "status", "paymentStatus", "cancellationStatus", "returnStatus",
+  "fulfilmentStatus", "kind"
 ]);
 
 const toSnake = (value: string) =>

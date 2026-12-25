@@ -31,9 +31,12 @@ export interface Product {
   series: string;
   seriesCode: string;
   language: string;
-  currency: "INR";
+  currency: string;
+  currencySymbol?: string;
   price: number;
   priceMinor: number;
+  priceUsd?: number | null;
+  priceMinorUsd?: number | null;
   mrp?: number | null;
   sku: string;
   productCode: string;
@@ -56,7 +59,7 @@ export interface Product {
 
 export interface ProductSummary extends Pick<Product,
   "id" | "slug" | "title" | "author" | "shortDescription" | "language" | "image" | "backImage" | "price" | "priceMinor" |
-  "currency" | "availability" | "stock" | "trackInventory" | "category" | "series" | "featured" | "type" | "status"> {}
+  "currency" | "currencySymbol" | "availability" | "stock" | "trackInventory" | "category" | "series" | "featured" | "type" | "status"> {}
 
 export interface NewsPostSummary {
   id: string;
@@ -85,7 +88,7 @@ export interface CartLine {
   slug: string;
   image: string;
   priceMinor: number;
-  currency: "INR";
+  currency: string;
   language: string;
   availability: Availability;
   lineTotalMinor: number;
@@ -95,7 +98,7 @@ export interface Cart {
   lines: CartLine[];
   subtotalMinor: number;
   itemCount: number;
-  currency: "INR";
+  currency: string;
 }
 
 export interface Address {
@@ -107,14 +110,25 @@ export interface Address {
   city: string;
   state: string;
   pincode: string;
-  country: "India";
+  country: string;
   isDefault?: boolean;
 }
 
 export type AddressInput = Omit<Address, "id"> & { id?: string };
 
-export type OrderStatus = "payment_pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled";
+export type OrderStatus =
+  | "payment_pending"
+  | "confirmed"
+  | "processing"
+  | "awaiting_adjustment_payment"
+  | "ready_for_dispatch"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
 export type PaymentStatus = "pending" | "succeeded" | "failed" | "refunded";
+export type PaymentKind = "initial" | "adjustment";
+export type PaymentRecordStatus = "pending" | "succeeded" | "failed";
+export type AdjustmentStatus = "pending" | "paid" | "cancelled" | "refunded";
 export type RequestStatus = "requested" | "approved" | "rejected";
 
 export interface OrderItem {
@@ -136,15 +150,139 @@ export interface Order {
   subtotalMinor: number;
   shippingMinor: number;
   totalMinor: number;
-  currency: "INR";
+  originalTotalMinor?: number;
+  currency: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   paymentProvider: string;
+  paymentReference?: string;
   address: Address;
   trackingCode?: string;
   createdAt: string;
   cancellationStatus?: RequestStatus;
   returnStatus?: RequestStatus;
+}
+
+export interface AdjustmentDto {
+  id: string;
+  orderId: string;
+  currency: string;
+  originalShippingMinor: number;
+  actualShippingMinor: number;
+  amountMinor: number;
+  reason: string;
+  adminRemarks?: string | null;
+  status: AdjustmentStatus;
+  createdAt: string;
+  settledAt?: string | null;
+}
+
+export interface CreateAdjustmentRequest {
+  originalShippingMinor: number;
+  actualShippingMinor: number;
+  reason: string;
+  adminRemarks?: string | null;
+  sendPaymentRequest: boolean;
+}
+
+export interface PaymentRecordDto {
+  id: string;
+  adjustmentId?: string | null;
+  kind: PaymentKind;
+  amountMinor: number;
+  currency: string;
+  status: PaymentRecordStatus;
+  provider: string;
+  createdAt: string;
+  capturedAt?: string | null;
+}
+
+export interface RefundDto {
+  id: string;
+  adjustmentId?: string | null;
+  amountMinor: number;
+  currency: string;
+  reason?: string | null;
+  createdAt: string;
+}
+
+export interface OrderSummaryDto {
+  orderId: string;
+  currency: string;
+  originalTotalMinor: number;
+  totalAdjustmentsMinor: number;
+  revisedTotalMinor: number;
+  totalPaymentsReceivedMinor: number;
+  totalRefundsMinor: number;
+  outstandingMinor: number;
+  fulfilmentStatus: OrderStatus;
+  canDispatch: boolean;
+  adjustments: AdjustmentDto[];
+  payments: PaymentRecordDto[];
+  refunds: RefundDto[];
+}
+
+export interface OutstandingPaymentDto {
+  orderId: string;
+  paymentId: string;
+  amountMinor: number;
+  currency: string;
+  provider: string;
+  providerRef?: string | null;
+  settled: boolean;
+}
+
+export interface ShippingZone {
+  id: number;
+  name: string;
+  countryCodes: string[];
+  rateMinor: number;
+  rateMinorUsd?: number | null;
+  freeShippingThresholdMinor?: number | null;
+  deliveryEstimate?: string | null;
+  isServiceable: boolean;
+  isDefault: boolean;
+  updatedAt: string;
+}
+
+export interface ShippingZoneRequest {
+  id?: number;
+  name: string;
+  countryCodes: string[];
+  rateMinor: number;
+  rateMinorUsd?: number | null;
+  freeShippingThresholdMinor?: number | null;
+  deliveryEstimate?: string | null;
+  isServiceable: boolean;
+  isDefault: boolean;
+}
+
+export interface LikeStatusDto {
+  bookId: string;
+  likeCount: number;
+  likedByMe: boolean;
+}
+
+export interface CommentDto {
+  id: number;
+  bookId: string;
+  authorName: string;
+  body: string;
+  mine: boolean;
+  createdAt: string;
+}
+
+export interface OtpVerifiedResponse {
+  verified: boolean;
+  purpose: string;
+}
+
+export interface PaymentConfig {
+  provider?: string;
+  keyId?: string;
+  enabled?: boolean;
+  currency?: string;
+  [key: string]: unknown;
 }
 
 export type AdminRole = "super_admin" | "admin" | "product_manager" | "order_manager" | "content_manager";
@@ -225,7 +363,7 @@ export interface Quote {
   subtotalMinor: number;
   shippingMinor: number;
   totalMinor: number;
-  currency: "INR";
+  currency: string;
   pincodeServiceable: boolean;
   deliveryEstimate: string;
 }

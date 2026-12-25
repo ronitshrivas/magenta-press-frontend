@@ -17,9 +17,7 @@ const nextConfig: NextConfig = {
       { source: "/addressbook", destination: "/account/addresses", permanent: false },
       { source: "/myreturns", destination: "/account/orders?view=returns", permanent: false },
       { source: "/mycancelledorders", destination: "/account/orders?view=cancelled", permanent: false },
-      { source: "/resetpassword", destination: "/login", permanent: false },
-      { source: "/reset-password", destination: "/login", permanent: false },
-      { source: "/forgot-password", destination: "/login", permanent: false },
+      { source: "/resetpassword", destination: "/reset-password", permanent: false },
       { source: "/makepayment", destination: "/account/orders", permanent: false },
       { source: "/revieworder", destination: "/checkout", permanent: false },
       { source: "/shippingdetail", destination: "/checkout", permanent: false },
@@ -34,8 +32,10 @@ const nextConfig: NextConfig = {
       source: "/(.*)",
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }
       ]
     }];
   }

@@ -1,7 +1,19 @@
 import type { CartLine, OrderStatus, Product, ProductSummary, ShippingSettings } from "@/types";
 
-export const formatMoney = (minor: number, currency = "INR") =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(minor / 100);
+export const formatMoney = (minor: number, currency = "INR") => {
+  const code = (currency || "INR").toUpperCase();
+  const locale = code === "USD" ? "en-US" : "en-IN";
+  const hasCents = code === "USD" && minor % 100 !== 0;
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: code,
+      maximumFractionDigits: hasCents ? 2 : 0,
+    }).format(minor / 100);
+  } catch {
+    return `${code} ${(minor / 100).toFixed(hasCents ? 2 : 0)}`;
+  }
+};
 
 export function toSummary(product: Product): ProductSummary {
   return {
@@ -60,8 +72,10 @@ export function validQuantity(quantity: number, stock: number | null, trackInven
 
 const transitions: Record<OrderStatus, OrderStatus[]> = {
   payment_pending: ["confirmed", "cancelled"],
-  confirmed: ["processing", "cancelled"],
-  processing: ["shipped", "cancelled"],
+  confirmed: ["processing", "awaiting_adjustment_payment", "ready_for_dispatch", "cancelled"],
+  processing: ["awaiting_adjustment_payment", "ready_for_dispatch", "shipped", "cancelled"],
+  awaiting_adjustment_payment: ["ready_for_dispatch", "processing", "cancelled"],
+  ready_for_dispatch: ["shipped", "awaiting_adjustment_payment", "cancelled"],
   shipped: ["delivered"],
   delivered: [],
   cancelled: []

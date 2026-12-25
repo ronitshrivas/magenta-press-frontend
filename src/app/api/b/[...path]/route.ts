@@ -10,13 +10,18 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_PREFIXES = [
   "auth/", "books", "categories", "languages", "content/", "news", "newsletter/", "enquiries",
-  "cart", "wishlist", "account/", "checkout", "orders", "downloads/", "admin/", "payments/config"
+  "cart", "wishlist", "account/", "checkout", "orders", "downloads/", "admin/", "payments/config",
+  "products/", "adjustment-payments", "visits"
 ];
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // Routes reachable without a session; everything else requires a valid access token.
-// Note: the payment webhook (payments/razorpay/webhook) is called by the gateway directly against
-// the backend and is intentionally NOT proxied here; only the public config is exposed.
-const PUBLIC_PREFIXES = ["books", "categories", "languages", "content/", "news", "newsletter/", "enquiries", "payments/config"];
+// Note: payments/razorpay/webhook is called directly by the gateway against the backend
+// and is intentionally NOT proxied here; only public payments/config is exposed.
+const PUBLIC_PREFIXES = [
+  "auth/forgot-password", "auth/reset-password", "auth/request-otp", "auth/verify-otp",
+  "books", "categories", "languages", "content/", "news", "newsletter/", "enquiries",
+  "payments/config", "adjustment-payments", "visits"
+];
 const CLIENT_HEADER = "x-mp-client";
 const CLIENT_HEADER_VALUE = "mp-web";
 const MAX_BODY_BYTES = 1_000_000;
@@ -26,16 +31,25 @@ const MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024;
 // Horizontal scaling should move this to a shared store; the backend remains the final authority.
 const RATE_LIMITS: { match: (path: string, method: string) => boolean; limit: number; windowMs: number }[] = [
   { match: (p, m) => m === "POST" && (p === "auth/login" || p === "auth/register"), limit: 10, windowMs: 5 * 60_000 },
+  { match: (p, m) => m === "POST" && p === "auth/forgot-password", limit: 5, windowMs: 15 * 60_000 },
+  { match: (p, m) => m === "POST" && p === "auth/reset-password", limit: 10, windowMs: 15 * 60_000 },
+  { match: (p, m) => m === "POST" && p === "auth/request-otp", limit: 5, windowMs: 10 * 60_000 },
+  { match: (p, m) => m === "POST" && p === "auth/verify-otp", limit: 10, windowMs: 10 * 60_000 },
   { match: (p, m) => m === "POST" && p === "auth/refresh", limit: 30, windowMs: 5 * 60_000 },
   { match: (p, m) => m === "POST" && p === "auth/change-password", limit: 10, windowMs: 5 * 60_000 },
-  { match: (p, m) => m === "POST" && p === "enquiries", limit: 5, windowMs: 15 * 60_000 }
+  { match: (p, m) => m === "POST" && p === "enquiries", limit: 5, windowMs: 15 * 60_000 },
+  { match: (p, m) => m === "POST" && p === "newsletter/subscribe", limit: 5, windowMs: 15 * 60_000 },
+  { match: (p, m) => m === "POST" && p === "adjustment-payments", limit: 10, windowMs: 5 * 60_000 },
+  { match: (p, m) => m === "POST" && /^products\/[^/]+\/comments$/.test(p), limit: 10, windowMs: 5 * 60_000 },
+  { match: (p, m) => m === "POST" && /^products\/[^/]+\/likes\/toggle$/.test(p), limit: 30, windowMs: 60_000 },
+  { match: (p, m) => m === "POST" && p === "visits", limit: 60, windowMs: 60_000 },
 ];
 const buckets = new Map<string, number[]>();
 
 function rateLimited(ip: string, path: string, method: string): boolean {
   const rule = RATE_LIMITS.find(item => item.match(path, method));
   if (!rule) return false;
-  const key = `${ip}:${path}`;
+  const key = `${ip}:${rule.limit}:${path.startsWith("products/") ? "product-engagement" : path}`;
   const now = Date.now();
   const hits = (buckets.get(key) || []).filter(time => now - time < rule.windowMs);
   if (hits.length >= rule.limit) { buckets.set(key, hits); return true; }
@@ -46,11 +60,43 @@ function rateLimited(ip: string, path: string, method: string): boolean {
 }
 
 function error(status: number, code: string, detail: string) {
-  return NextResponse.json({ error: code, detail }, { status });
+  return NextResponse.json({ error: code, detail }, {
+    status,
+    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+  });
 }
 
 function clientIp(request: NextRequest): string {
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+}
+
+function isSafeSegments(segments: string[]): boolean {
+  if (!segments.length || segments.length > 8) return false;
+  return segments.every(segment => {
+    if (!segment || segment === "." || segment === "..") return false;
+    if (segment.includes("\\") || segment.includes("\0")) return false;
+    let decoded = segment;
+    try { decoded = decodeURIComponent(segment); } catch { return false; }
+    if (decoded === "." || decoded === ".." || decoded.includes("/") || decoded.includes("\\") || decoded.includes("\0")) return false;
+    return true;
+  });
+}
+
+function isSameOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const requestHost = (request.headers.get("x-forwarded-host") || request.headers.get("host") || request.nextUrl.host).split(",")[0].trim().toLowerCase();
+    return Boolean(requestHost) && originHost === requestHost;
+  } catch {
+    return false;
+  }
+}
+
+function isPublicRequest(path: string, method: string): boolean {
+  if (method === "GET" && /^products\/[^/]+\/(likes|comments)$/.test(path)) return true;
+  return PUBLIC_PREFIXES.some(prefix => path === prefix || path.startsWith(prefix));
 }
 
 // Refresh tokens rotate on every use, so concurrent refreshes of the same session
@@ -99,14 +145,21 @@ async function forward(path: string, request: NextRequest, accessToken: string |
 }
 
 async function handler(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
-  const path = (await params).path.join("/");
+  const segments = (await params).path;
+  if (!isSafeSegments(segments)) return error(400, "BAD_REQUEST", "Invalid API path.");
+  const path = segments.join("/");
   if (!ALLOWED_PREFIXES.some(prefix => path === prefix || path.startsWith(prefix))) {
     return error(404, "NOT_FOUND", "Unknown API route.");
   }
 
   const method = request.method.toUpperCase();
-  if (MUTATION_METHODS.has(method) && request.headers.get(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) {
-    return error(403, "FORBIDDEN", "Missing client header.");
+  if (MUTATION_METHODS.has(method)) {
+    if (request.headers.get(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) {
+      return error(403, "FORBIDDEN", "Missing client header.");
+    }
+    if (!isSameOrigin(request)) {
+      return error(403, "FORBIDDEN", "Cross-origin mutation rejected.");
+    }
   }
   if (rateLimited(clientIp(request), path, method)) {
     return error(429, "RATE_LIMITED", "Too many requests. Please wait and try again.");
@@ -126,8 +179,13 @@ async function handler(request: NextRequest, { params }: { params: Promise<{ pat
     }
     const text = await upstream.text();
     if (!upstream.ok) return passthrough(upstream, text);
-    const auth = JSON.parse(text) as AuthResponse;
-    const response = NextResponse.json({ user: auth.user });
+    let auth: AuthResponse;
+    try { auth = JSON.parse(text) as AuthResponse; } catch {
+      return error(502, "INVALID_RESPONSE", "Unexpected response from authentication server.");
+    }
+    const response = NextResponse.json({ user: auth.user }, {
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
     applyAuthCookies(response, auth);
     return response;
   }
@@ -141,7 +199,9 @@ async function handler(request: NextRequest, { params }: { params: Promise<{ pat
       clearAuthCookies(denied);
       return denied;
     }
-    const response = NextResponse.json({ user: auth.user });
+    const response = NextResponse.json({ user: auth.user }, {
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
     applyAuthCookies(response, auth);
     return response;
   }
@@ -152,13 +212,16 @@ async function handler(request: NextRequest, { params }: { params: Promise<{ pat
     if (refreshToken && accessToken) {
       await forward(path, request, accessToken, JSON.stringify({ refreshToken })).catch(() => undefined);
     }
-    const response = new NextResponse(null, { status: 204 });
+    const response = new NextResponse(null, {
+      status: 204,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+    });
     clearAuthCookies(response);
     return response;
   }
 
   // ---- Everything else: attach the access token, refreshing once when needed. ----
-  const isPublic = PUBLIC_PREFIXES.some(prefix => path === prefix || path.startsWith(prefix));
+  const isPublic = isPublicRequest(path, method);
   let accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   let rotated: AuthResponse | null = null;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
@@ -187,14 +250,21 @@ async function handler(request: NextRequest, { params }: { params: Promise<{ pat
   const text = await upstream.text();
   const response = passthrough(upstream, text);
   if (rotated) applyAuthCookies(response, rotated);
-  // change-password revokes every session — drop local cookies on success.
-  if (path === "auth/change-password" && upstream.ok) clearAuthCookies(response);
+  // change-password / reset-password revoke sessions — drop local cookies on success.
+  if ((path === "auth/change-password" || path === "auth/reset-password") && upstream.ok) clearAuthCookies(response);
   return response;
 }
 
 function passthrough(upstream: Response, text: string): NextResponse {
   const contentType = upstream.headers.get("content-type") || "application/json";
-  return new NextResponse(text || null, { status: upstream.status, headers: { "Content-Type": contentType } });
+  return new NextResponse(text || null, {
+    status: upstream.status,
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
 }
 
 export { handler as DELETE, handler as GET, handler as PATCH, handler as POST, handler as PUT };

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Boxes, ChevronRight, ExternalLink, FileText, LayoutGrid, Mail, Menu, Moon, Package, Search, Settings, ShoppingBag, Sun, Tags, Users, X } from "lucide-react";
+import { BarChart3, Boxes, ChevronRight, ExternalLink, FileText, LayoutGrid, Mail, Menu, Moon, Package, Search, Settings, Shield, ShoppingBag, Sun, Tags, Users, X } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
 import { AdminCommandPalette } from "@/components/AdminCommandPalette";
@@ -34,7 +34,10 @@ const navGroups: { heading: string; items: { href: string; label: string; icon: 
   },
   {
     heading: "Administration",
-    items: [{ href: "/admin/settings", label: "Shipping & Settings", icon: Settings, capability: "settings" }],
+    items: [
+      { href: "/admin/settings", label: "Shipping & Settings", icon: Settings, capability: "settings" },
+      { href: "/admin/audit", label: "Audit Log", icon: Shield, capability: "settings" },
+    ],
   },
 ];
 
@@ -50,6 +53,7 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/admin\/content/, "Homepage & Pages"],
   [/^\/admin\/news/, "News & Stories"],
   [/^\/admin\/settings/, "Shipping & Settings"],
+  [/^\/admin\/audit/, "Audit Log"],
 ];
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {

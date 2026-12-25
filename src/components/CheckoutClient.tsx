@@ -10,8 +10,9 @@ import { ArrowLeft, LockKeyhole, ShoppingBag } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
-import { calculateShipping, cartSubtotal, formatMoney } from "@/lib/commerce";
-import type { Address, Quote } from "@/types";
+import { calculateShipping, formatMoney } from "@/lib/commerce";
+import { getCountryOptions, toCountryCode, toCountryName } from "@/lib/countries";
+import type { Address, PaymentConfig, Quote } from "@/types";
 import type { ReactElement } from "react";
 
 const schema = z.object({
@@ -20,42 +21,80 @@ const schema = z.object({
   line1: z.string().trim().min(5, "Enter a street address."),
   line2: z.string().trim().optional(),
   city: z.string().trim().min(2, "Enter a city."),
-  state: z.string().trim().min(2, "Enter a state."),
-  pincode: z.string().regex(/^\d{6}$/, "Enter a 6-digit PIN code."),
-  country: z.literal("India")
+  state: z.string().trim().min(2, "Enter a state or province."),
+  pincode: z.string().trim().min(1, "Enter a postal code.").max(20),
+  country: z.string().trim().min(2, "Select a country.").max(80)
+}).superRefine((data, ctx) => {
+  if (data.country === "India") {
+    if (!/^\d{6}$/.test(data.pincode)) {
+      ctx.addIssue({ code: "custom", path: ["pincode"], message: "Enter a 6-digit PIN code." });
+    }
+  } else if (!/^[A-Za-z0-9\s-]{3,20}$/.test(data.pincode)) {
+    ctx.addIssue({ code: "custom", path: ["pincode"], message: "Enter a valid postal / ZIP code." });
+  }
 });
 type FormValues = z.infer<typeof schema>;
 
 export function CheckoutClient() {
-  const { user, hydrated, cart, addresses, checkout, shipping, notify } = useStore();
+  const { user, hydrated, cart, products, addresses, checkout, shipping, notify, currency: storeCurrency } = useStore();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
-  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { fullName: "", phone: "", line1: "", line2: "", city: "", state: "", pincode: "", country: "India" as const } });
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(null);
+  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { fullName: "", phone: "", line1: "", line2: "", city: "", state: "", pincode: "", country: "India" } });
   const pincode = watch("pincode");
+  const country = watch("country");
   useEffect(() => {
     const saved = addresses.find(address => address.isDefault) || addresses[0];
-    reset(saved ? { fullName: saved.fullName, phone: saved.phone, line1: saved.line1, line2: saved.line2 || "", city: saved.city, state: saved.state, pincode: saved.pincode, country: saved.country } : { fullName: user?.displayName || "", phone: "", line1: "", line2: "", city: "", state: "", pincode: "", country: "India" as const });
+    reset(saved ? { fullName: saved.fullName, phone: saved.phone, line1: saved.line1, line2: saved.line2 || "", city: saved.city, state: saved.state, pincode: saved.pincode, country: toCountryName(saved.country) } : { fullName: user?.displayName || "", phone: "", line1: "", line2: "", city: "", state: "", pincode: "", country: "India" });
   }, [addresses, reset, user?.displayName]);
-  // Server-authoritative totals once the PIN code is known; local estimate otherwise.
+  useEffect(() => {
+    api.get<PaymentConfig>("payments/config").then(setPaymentConfig).catch(() => setPaymentConfig(null));
+  }, []);
+  const countryCode = toCountryCode(country);
+  const isIndia = countryCode === "IN";
+  const countryOptions = getCountryOptions(country);
+  // Server-authoritative totals keyed by ISO-2 country code (matches admin ShippingZone.countryCodes).
   useEffect(() => {
     let active = true;
-    if (!user || !cart.length) { setQuote(null); return; }
-    const suffix = /^\d{6}$/.test(pincode || "") ? `?pincode=${pincode}` : "";
-    api.get<Quote>(`checkout/quote${suffix}`).then(value => { if (active) setQuote(value); }).catch(() => { if (active) setQuote(null); });
+    if (!user || !cart.length) { setQuote(null); setQuoteLoading(false); return; }
+    const params = new URLSearchParams();
+    const cleanPin = (pincode || "").trim();
+    if (isIndia ? /^\d{6}$/.test(cleanPin) : cleanPin.length >= 3) params.set("pincode", cleanPin);
+    if (countryCode) params.set("country", countryCode);
+    params.set("currency", storeCurrency);
+    setQuoteLoading(true);
+    api.get<Quote>(`checkout/quote?${params.toString()}`)
+      .then(value => { if (active) setQuote(value); })
+      .catch(() => { if (active) setQuote(null); })
+      .finally(() => { if (active) setQuoteLoading(false); });
     return () => { active = false; };
-  }, [user, cart, pincode]);
+  }, [user, cart, pincode, countryCode, isIndia, storeCurrency]);
   if (!hydrated) return <div className="book-loader-pageview" aria-busy="true"><BookLoader size="lg" label="Loading checkout" /></div>;
   if (!user) return <div className="narrow-shell section-space text-center"><LockKeyhole className="mx-auto muted" /><h1 className="type-page-title mt-6">Sign in to check out.</h1><p className="type-body mt-4 muted">Your cart will remain here while you sign in or create an account.</p><Link href="/login?next=/checkout" className="button button-primary mt-7">Sign in or register</Link></div>;
   if (!cart.length) return <div className="narrow-shell section-space text-center"><ShoppingBag className="mx-auto muted" /><h1 className="type-page-title mt-6">Your cart is empty.</h1><Link href="/shop/books" className="button button-primary mt-7">Browse books</Link></div>;
-  const subtotal = quote?.subtotalMinor ?? cartSubtotal(cart);
-  const shippingCost = quote?.shippingMinor ?? calculateShipping(subtotal, shipping);
+  const currency = quote?.currency || storeCurrency || "INR";
+  const productById = new Map(products.map(item => [item.id, item]));
+  const localizedCart = cart.map(line => {
+    const match = productById.get(line.bookId);
+    const useMatch = match && (match.currency || "INR").toUpperCase() === currency.toUpperCase();
+    return {
+      ...line,
+      displayPriceMinor: useMatch ? match.priceMinor : line.priceMinor,
+      displayCurrency: useMatch ? match.currency : (line.currency || currency),
+    };
+  });
+  const localSubtotal = localizedCart.reduce((sum, line) => sum + line.displayPriceMinor * line.quantity, 0);
+  const subtotal = quote?.subtotalMinor ?? localSubtotal;
+  const shippingCost = quote?.shippingMinor ?? (currency.toUpperCase() === "INR" ? calculateShipping(localSubtotal, shipping) : 0);
+  const total = quote?.totalMinor ?? (subtotal + shippingCost);
   const submit = async (values: FormValues) => {
     const saved = addresses.find(address =>
       address.line1 === values.line1 && address.pincode === values.pincode && address.phone === values.phone);
     try {
-      const order = await checkout(saved
+      const order = await checkout(saved && toCountryCode(saved.country) === countryCode
         ? { addressId: saved.id }
-        : { address: { ...values, isDefault: !addresses.length } as Omit<Address, "id"> });
+        : { address: { ...values, country: countryCode, isDefault: !addresses.length } as Omit<Address, "id"> });
       router.push(`/account/orders/${order.id}?created=1`);
       router.refresh();
     } catch (error) { notify(error instanceof Error ? error.message : "Checkout could not be completed. Review the pending order before retrying.", "error"); }
@@ -71,15 +110,41 @@ export function CheckoutClient() {
             <div className="sm:col-span-2"><Field label="Address line 1" error={errors.line1?.message}><input {...register("line1")} className="input" autoComplete="address-line1" /></Field></div>
             <div className="sm:col-span-2"><Field label="Address line 2 (optional)" error={errors.line2?.message}><input {...register("line2")} className="input" autoComplete="address-line2" /></Field></div>
             <Field label="City" error={errors.city?.message}><input {...register("city")} className="input" autoComplete="address-level2" /></Field>
-            <Field label="State" error={errors.state?.message}><input {...register("state")} className="input" autoComplete="address-level1" /></Field>
-            <Field label="PIN code" error={errors.pincode?.message}><input {...register("pincode")} className="input" inputMode="numeric" maxLength={6} autoComplete="postal-code" /></Field>
-            <Field label="Country" error={errors.country?.message}><input {...register("country")} className="input" autoComplete="country-name" /></Field>
+            <Field label={isIndia ? "State" : "State / Province"} error={errors.state?.message}><input {...register("state")} className="input" autoComplete="address-level1" /></Field>
+            <Field label={isIndia ? "PIN code" : "Postal / ZIP code"} error={errors.pincode?.message}>
+              <input
+                {...register("pincode")}
+                className="input"
+                inputMode={isIndia ? "numeric" : "text"}
+                maxLength={isIndia ? 6 : 20}
+                autoComplete="postal-code"
+              />
+            </Field>
+            <Field label="Country" error={errors.country?.message}>
+              <select {...register("country")} className="input" autoComplete="country-name">
+                {countryOptions.map(name => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </Field>
           </div>
-          <div className="mt-8 border border-line bg-surface p-5"><h2 className="font-medium">Payment</h2><p className="mt-2 text-sm muted">The server prices the order from the verified catalogue and confirms payment status in the order record. Totals shown here come from the server quote.</p></div>
+          <div className="mt-8 border border-line bg-surface p-5">
+            <h2 className="font-medium">Payment</h2>
+            <p className="mt-2 text-sm muted">
+              The server prices the order from the verified catalogue and confirms payment status in the order record.
+              {paymentConfig?.provider ? ` Active gateway: ${String(paymentConfig.provider)}.` : ""}
+              {quote?.deliveryEstimate ? ` ${quote.deliveryEstimate}` : ""}
+            </p>
+            {quote && !quote.pincodeServiceable && (
+              <p className="mt-2 text-xs font-medium text-[var(--error)]">
+                This PIN code / country may require a shipping quote confirmation before dispatch.
+              </p>
+            )}
+          </div>
           <button className="button button-primary mt-7 w-full sm:w-auto" disabled={isSubmitting}>{isSubmitting ? <BookLoader size="sm" label="Placing order" /> : <LockKeyhole size={16} />}{isSubmitting ? "Placing order…" : "Place order"}</button>
         </form>
       </div>
-      <aside className="h-fit border border-line bg-surface p-6 lg:sticky lg:top-32"><h2 className="editorial-title text-3xl">Your order</h2><div className="mt-5 max-h-72 space-y-4 overflow-auto border-b border-line pb-5">{cart.map(line => <div key={line.bookId} className="flex justify-between gap-4 text-sm"><span><span className="block">{line.title}</span><span className="text-xs muted">Qty {line.quantity} · {line.language}</span></span><span className="shrink-0">{formatMoney(line.priceMinor * line.quantity)}</span></div>)}</div><dl className="mt-5 space-y-3 text-sm"><div className="flex justify-between"><dt className="muted">Subtotal</dt><dd>{formatMoney(subtotal)}</dd></div><div className="flex justify-between"><dt className="muted">Shipping</dt><dd>{formatMoney(shippingCost)}</dd></div></dl><div className="mt-5 flex items-end justify-between border-t border-line pt-5"><span>Total</span><strong className="editorial-title text-3xl font-medium">{formatMoney(subtotal + shippingCost)}</strong></div></aside>
+      <aside className="h-fit border border-line bg-surface p-6 lg:sticky lg:top-32"><h2 className="editorial-title text-3xl">Your order</h2><div className="mt-5 max-h-72 space-y-4 overflow-auto border-b border-line pb-5">{localizedCart.map(line => <div key={line.bookId} className="flex justify-between gap-4 text-sm"><span><span className="block">{line.title}</span><span className="text-xs muted">Qty {line.quantity} · {line.language}</span></span><span className="shrink-0 price">{formatMoney(line.displayPriceMinor * line.quantity, line.displayCurrency)}</span></div>)}</div><dl className="mt-5 space-y-3 text-sm"><div className="flex justify-between"><dt className="muted">Subtotal</dt><dd className="price">{formatMoney(subtotal, currency)}</dd></div><div className="flex justify-between"><dt className="muted">Shipping</dt><dd className="price">{quoteLoading ? "Calculating…" : formatMoney(shippingCost, currency)}</dd></div></dl><div className="mt-5 flex items-end justify-between border-t border-line pt-5"><span>Total</span><strong className="editorial-title text-3xl font-medium">{formatMoney(total, currency)}</strong></div></aside>
     </div>
   </div>;
 }

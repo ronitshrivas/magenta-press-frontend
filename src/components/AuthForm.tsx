@@ -1,14 +1,20 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, MailCheck } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
+import { OtpInput } from "@/components/OtpInput";
+import { api, ApiError } from "@/lib/api";
+import type { OtpVerifiedResponse } from "@/types";
+
+const REGISTER_OTP_PURPOSE = "register";
+const OTP_RESEND_SECONDS = 60;
 
 // Render login and register in the existing auth layout.
 
@@ -202,6 +208,12 @@ export function AuthForm({
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
+  const [otpStep, setOtpStep] = useState(false);
+  const [pendingValues, setPendingValues] = useState<{ name: string; email: string; password: string } | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
   const isRegister = mode === "register";
   const schema = useMemo(() => makeSchema(isRegister), [isRegister]);
   const { register, handleSubmit, formState: { errors } } = useForm<Values>({
@@ -209,8 +221,19 @@ export function AuthForm({
     defaultValues: { email: "", password: "", name: "", confirm: "" },
   });
 
+  useEffect(() => {
+    if (!otpStep || resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn(seconds => Math.max(0, seconds - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [otpStep, resendIn]);
+
   const destination = getDestination(next);
   const switchHref = `${isRegister ? "/login" : "/register"}?next=${encodeURIComponent(destination)}`;
+
+  const requestSignupOtp = async (email: string) => {
+    await api.post("auth/request-otp", { email, purpose: REGISTER_OTP_PURPOSE });
+    setResendIn(OTP_RESEND_SECONDS);
+  };
 
   const run = async (values: Values) => {
     if (busy) return;
@@ -219,10 +242,16 @@ export function AuthForm({
 
     try {
       if (isRegister) {
-        await createAccount(values.name?.trim() || "Reader", values.email.trim(), values.password);
-      } else {
-        await signIn(values.email.trim(), values.password);
+        const cleanEmail = values.email.trim();
+        const cleanName = values.name?.trim() || "Reader";
+        await requestSignupOtp(cleanEmail);
+        setPendingValues({ name: cleanName, email: cleanEmail, password: values.password });
+        setOtpCode("");
+        setOtpError("");
+        setOtpStep(true);
+        return;
       }
+      await signIn(values.email.trim(), values.password);
       router.push(destination);
       router.refresh();
     } catch (error) {
@@ -232,7 +261,60 @@ export function AuthForm({
     }
   };
 
-  const heading = user ? "Welcome back." : isRegister ? "Create your account." : "Welcome back.";
+  const verifyAndCreate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!pendingValues || otpBusy) return;
+    if (!/^[0-9]{6}$/.test(otpCode)) {
+      setOtpError("Enter the 6-digit verification code sent to your email.");
+      return;
+    }
+    setOtpBusy(true);
+    setOtpError("");
+    try {
+      const check = await api.post<OtpVerifiedResponse>("auth/verify-otp", {
+        email: pendingValues.email,
+        purpose: REGISTER_OTP_PURPOSE,
+        code: otpCode,
+      });
+      if (!check.verified) {
+        setOtpError("Invalid or expired code. Please try again.");
+        return;
+      }
+      await createAccount(pendingValues.name, pendingValues.email, pendingValues.password);
+      router.push(destination);
+      router.refresh();
+    } catch (error) {
+      setOtpError(
+        error instanceof ApiError ? error.message : "Verification failed. Please check the code and try again."
+      );
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const resendOtp = async () => {
+    if (!pendingValues || resendIn > 0 || otpBusy) return;
+    setOtpBusy(true);
+    setOtpError("");
+    try {
+      await requestSignupOtp(pendingValues.email);
+      setOtpCode("");
+    } catch (error) {
+      setOtpError(error instanceof ApiError ? error.message : "Could not resend code. Please wait and try again.");
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const formattedCountdown = `${Math.floor(resendIn / 60)}:${String(resendIn % 60).padStart(2, "0")}`;
+
+  const heading = user
+    ? "Welcome back."
+    : otpStep
+      ? "Verify your email."
+      : isRegister
+        ? "Create your account."
+        : "Welcome back.";
 
   return (
     <section
@@ -262,6 +344,72 @@ export function AuthForm({
             <Link href={destination} className="mp-auth-primary mp-auth-continue">
               Continue <ArrowRight size={18} aria-hidden="true" />
             </Link>
+          ) : otpStep && pendingValues ? (
+            <div className="space-y-6">
+              <button
+                type="button"
+                onClick={() => { setOtpStep(false); setOtpCode(""); setOtpError(""); }}
+                className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-[#990b50] hover:underline"
+              >
+                <ArrowLeft size={15} aria-hidden="true" />
+                <span>Change email</span>
+              </button>
+
+              <div className="flex items-start gap-3 rounded-md border border-[#d0c6b6] bg-[#eee3d2]/55 p-4">
+                <MailCheck size={20} className="mt-0.5 shrink-0 text-[#990b50]" aria-hidden="true" />
+                <p className="min-w-0 text-sm leading-relaxed text-[#4f463d]">
+                  We sent a 6-digit verification code to{" "}
+                  <strong className="break-all font-semibold text-[#242019]">{pendingValues.email}</strong>.
+                  Enter it below to complete your registration.
+                </p>
+              </div>
+
+              <form onSubmit={event => void verifyAndCreate(event)} className="space-y-5" noValidate>
+                {otpError && (
+                  <div className="mp-auth-form-error" role="alert">{otpError}</div>
+                )}
+
+                <div className="space-y-2.5">
+                  <span className="mp-auth-label block">Verification code</span>
+                  <OtpInput
+                    value={otpCode}
+                    onChange={value => { setOtpCode(value); if (otpError) setOtpError(""); }}
+                    disabled={otpBusy}
+                    error={Boolean(otpError)}
+                  />
+                </div>
+
+                <button
+                  className="mp-auth-primary"
+                  disabled={otpBusy || otpCode.length !== 6}
+                  type="submit"
+                >
+                  {otpBusy && <BookLoader size="sm" label="Verifying code" />}
+                  {otpBusy ? "Verifying…" : "Verify & create account"}
+                </button>
+              </form>
+
+              <div className="border-t border-[#d0c6b6] pt-4 text-center text-sm text-[#695f55]">
+                {resendIn > 0 ? (
+                  <p>
+                    Didn’t get the code? Resend in{" "}
+                    <span className="font-mono font-semibold text-[#242019]">{formattedCountdown}</span>
+                  </p>
+                ) : (
+                  <p>
+                    Didn’t get the code?{" "}
+                    <button
+                      type="button"
+                      onClick={() => void resendOtp()}
+                      disabled={otpBusy}
+                      className="font-semibold text-[#990b50] underline underline-offset-4 hover:text-[#79083e] disabled:opacity-50"
+                    >
+                      Resend code
+                    </button>
+                  </p>
+                )}
+              </div>
+            </div>
           ) : (
             <>
               <form className="mp-auth-form" onSubmit={handleSubmit(run)} noValidate aria-busy={busy}>
@@ -338,8 +486,8 @@ export function AuthForm({
                 )}
 
                 <button className="mp-auth-primary" disabled={busy} type="submit">
-                  {busy && <BookLoader size="sm" label={isRegister ? "Creating account" : "Signing in"} />}
-                  {busy ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
+                  {busy && <BookLoader size="sm" label={isRegister ? "Sending verification code" : "Signing in"} />}
+                  {busy ? "Please wait…" : isRegister ? "Continue & verify email" : "Sign in"}
                 </button>
               </form>
 

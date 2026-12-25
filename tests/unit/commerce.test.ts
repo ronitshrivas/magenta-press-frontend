@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateShipping, canTransitionOrder, cartSubtotal, filterProducts, isServiceablePincode, validQuantity } from "@/lib/commerce";
+import { calculateShipping, canTransitionOrder, cartSubtotal, filterProducts, formatMoney, isServiceablePincode, validQuantity } from "@/lib/commerce";
 import type { CartLine, ProductSummary, ShippingSettings } from "@/types";
 
 const shipping: ShippingSettings = { baseRateMinor: 9000, freeShippingThresholdMinor: null, serviceablePincodes: [], deliveryEstimate: "", previewAcceptAnySixDigitPin: true };
@@ -12,4 +12,6 @@ describe("commerce invariants", () => {
   it("prevents illegal and backward order transitions", () => { expect(canTransitionOrder("confirmed", "processing")).toBe(true); expect(canTransitionOrder("delivered", "processing")).toBe(false); expect(canTransitionOrder("cancelled", "confirmed")).toBe(false); expect(canTransitionOrder("payment_pending", "processing")).toBe(false); });
   it("validates serviceability without assuming unknown production PINs", () => { expect(isServiceablePincode("560042", shipping)).toBe(true); expect(isServiceablePincode("56004", shipping)).toBe(false); expect(isServiceablePincode("560042", { ...shipping, previewAcceptAnySixDigitPin: false })).toBe(false); expect(isServiceablePincode("560042", { ...shipping, serviceablePincodes: ["560042"] })).toBe(true); });
   it("filters and sorts real product summaries", () => { const expensive = { ...product, id: "2", title: "Other", priceMinor: 20000, language: "Hindi" }; expect(filterProducts([product, expensive], { language: "Hindi" })).toHaveLength(1); expect(filterProducts([product, expensive], { sort: "price-asc" })[0]?.id).toBe("1"); expect(filterProducts([product, expensive], { query: "author" })).toHaveLength(2); });
+  it("supports adjustment and ready_for_dispatch order transitions", () => { expect(canTransitionOrder("processing", "awaiting_adjustment_payment")).toBe(true); expect(canTransitionOrder("awaiting_adjustment_payment", "ready_for_dispatch")).toBe(true); expect(canTransitionOrder("ready_for_dispatch", "shipped")).toBe(true); expect(canTransitionOrder("shipped", "awaiting_adjustment_payment")).toBe(false); });
+  it("formats INR and USD currencies safely", () => { expect(formatMoney(45000, "INR")).toContain("450"); expect(formatMoney(1250, "USD")).toContain("12.50"); expect(formatMoney(1200, "USD")).toContain("12"); });
 });

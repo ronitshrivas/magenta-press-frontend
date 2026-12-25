@@ -31,4 +31,14 @@ describe("wire enum translation", () => {
     expect(serializeEnumsForApi({ type: "physical_book", availability: "available", status: "published", name: "keep_me" }))
       .toEqual({ type: "PhysicalBook", availability: "Available", status: "Published", name: "keep_me" });
   });
+
+  it("normalizes order summary fulfilmentStatus and payment kind enums", () => {
+    expect(normalizeEnumsFromApi({
+      fulfilmentStatus: "AwaitingAdjustmentPayment",
+      payments: [{ kind: "Adjustment", status: "Pending" }]
+    })).toEqual({
+      fulfilmentStatus: "awaiting_adjustment_payment",
+      payments: [{ kind: "adjustment", status: "pending" }]
+    });
+  });
 });

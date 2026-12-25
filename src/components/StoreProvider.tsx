@@ -6,8 +6,10 @@ import { defaultShipping } from "@/lib/defaults";
 import { api, ApiError } from "@/lib/api";
 import type {
   Address, AddressInput, AdminCapability, AdminRole, Cart, CartLine, Category, CmsSettings,
-  ContentPage, Enquiry, Order, Product, ProductStatus, ProductSummary, ShippingSettings, UserProfile
+  ContentPage, Enquiry, Order, PagedResult, Product, ProductStatus, ProductSummary, ShippingSettings, UserProfile
 } from "@/types";
+
+export type StoreCurrency = "INR" | "USD";
 
 type Notice = { id: number; message: string; tone: "success" | "error" | "info" };
 
@@ -27,6 +29,8 @@ interface StoreValue {
   shipping: ShippingSettings;
   enquiries: Enquiry[];
   notices: Notice[];
+  currency: StoreCurrency;
+  setCurrency: (next: StoreCurrency) => void;
   cartCount: number;
   subtotalMinor: number;
   shippingMinor: number;
@@ -35,6 +39,7 @@ interface StoreValue {
   dismissNotice: (id: number) => void;
   signIn: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  updateProfile: (input: { displayName?: string; phone?: string }) => Promise<UserProfile>;
   logout: () => Promise<void>;
   addToCart: (product: ProductSummary, quantity?: number) => Promise<void>;
   updateQuantity: (bookId: string, quantity: number) => Promise<void>;
@@ -64,6 +69,7 @@ interface StoreValue {
 const StoreContext = createContext<StoreValue | null>(null);
 const GUEST_CART_KEY = "magentapress-cart";
 const GUEST_WISHLIST_KEY = "magentapress-wishlist";
+const CURRENCY_KEY = "magentapress-currency";
 
 const readLocal = <T,>(key: string, fallback: T): T => {
   try { return JSON.parse(localStorage.getItem(key) || "null") as T ?? fallback; } catch { return fallback; }
@@ -96,6 +102,36 @@ export function StoreProvider({
   const [shipping, setShipping] = useState(defaultShipping);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [currency, setCurrencyState] = useState<StoreCurrency>("INR");
+
+  const loadProductsForCurrency = useCallback(async (nextCurrency: StoreCurrency) => {
+    const collected: ProductSummary[] = [];
+    let page = 1;
+    for (;;) {
+      const result = await api.get<PagedResult<ProductSummary>>(
+        `books?Currency=${encodeURIComponent(nextCurrency)}&page=${page}&pageSize=100`
+      );
+      collected.push(...result.items);
+      if (!result.hasNext || page >= 20) break;
+      page += 1;
+    }
+    if (collected.length) setProducts(collected);
+  }, []);
+
+  const setCurrency = useCallback((next: StoreCurrency) => {
+    setCurrencyState(next);
+    try { localStorage.setItem(CURRENCY_KEY, next); } catch { /* storage unavailable */ }
+    void loadProductsForCurrency(next).catch(() => undefined);
+  }, [loadProductsForCurrency]);
+
+  useEffect(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(CURRENCY_KEY); } catch { /* storage unavailable */ }
+    if (saved === "USD") {
+      setCurrencyState("USD");
+      void loadProductsForCurrency("USD").catch(() => undefined);
+    }
+  }, [loadProductsForCurrency]);
 
   const notify = useCallback((message: string, tone: Notice["tone"] = "success") => {
     const id = Date.now() + Math.random();
@@ -192,6 +228,13 @@ export function StoreProvider({
     setUser(result.user);
     await mergeGuestState();
     await loadAccount();
+  };
+
+  const updateProfile = async (input: { displayName?: string; phone?: string }): Promise<UserProfile> => {
+    const updated = await api.patch<UserProfile>("auth/me", input);
+    setUser(updated);
+    notify("Profile updated");
+    return updated;
   };
 
   const logout = async () => {
@@ -457,8 +500,9 @@ export function StoreProvider({
   return <StoreContext.Provider value={{
     hydrated, user, role: user?.role, capabilities: user?.capabilities ?? [],
     cart, wishlist, orders, addresses, products, categories, pageOverrides, cms, shipping, enquiries, notices,
+    currency, setCurrency,
     cartCount: cart.reduce((sum, item) => sum + item.quantity, 0), subtotalMinor, shippingMinor, totalMinor,
-    notify, dismissNotice, signIn, register, logout,
+    notify, dismissNotice, signIn, register, updateProfile, logout,
     addToCart, updateQuantity, removeFromCart, toggleWishlist, saveAddress, removeAddress,
     checkout, refreshOrders, requestOrderAction, refreshAdminEnquiries,
     saveProduct, deleteProduct, saveCategory, deleteCategory, moveCategory, updateOrder, adjustInventory,

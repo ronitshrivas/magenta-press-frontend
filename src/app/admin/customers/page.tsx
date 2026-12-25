@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Save } from "lucide-react";
+import { Save, Search } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { api } from "@/lib/api";
 import { BookLoader } from "@/components/BookLoader";
@@ -11,16 +11,22 @@ export default function CustomersAdmin() {
   const { capabilities, notify } = useStore();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [draftRoles, setDraftRoles] = useState<Record<string, string>>({});
+  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const canSetRoles = capabilities.includes("roles");
   useEffect(() => {
     let active = true;
-    api.get<Customer[]>("admin/customers")
-      .then(value => { if (active) setCustomers(value); })
-      .catch(error => notify(error instanceof Error ? error.message : "Customers could not be loaded", "error"))
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [notify]);
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      const q = query.trim();
+      const suffix = q ? `?q=${encodeURIComponent(q)}` : "";
+      api.get<Customer[]>(`admin/customers${suffix}`)
+        .then(value => { if (active) setCustomers(value); })
+        .catch(error => notify(error instanceof Error ? error.message : "Customers could not be loaded", "error"))
+        .finally(() => { if (active) setLoading(false); });
+    }, qDelay(query));
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [notify, query]);
   const setRole = async (customer: Customer) => {
     const next = draftRoles[customer.id] ?? customer.role ?? "";
     try {
@@ -35,6 +41,14 @@ export default function CustomersAdmin() {
         <p className="a-eyebrow">Customer service & access</p>
         <h2 className="a-title mt-1 text-2xl">Customers & roles</h2>
         <p className="mt-2 max-w-2xl text-[13px] text-slate-500 dark:text-slate-400">Order counts come from the server. Role changes require the Super Admin capability and take effect on the account’s next sign-in or token refresh.</p>
+      </div>
+
+      <div className="a-card flex items-center gap-3 p-3">
+        <div className="relative w-full max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input className="a-input pl-8" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name, email or phone…" />
+        </div>
+        <span className="text-xs text-slate-500">{customers.length} records</span>
       </div>
 
       <div className="a-card overflow-x-auto">
@@ -76,3 +90,5 @@ export default function CustomersAdmin() {
     </div>
   );
 }
+
+function qDelay(value: string) { return value.trim() ? 250 : 0; }

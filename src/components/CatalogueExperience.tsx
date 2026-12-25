@@ -20,7 +20,7 @@ interface Props {
 const pageSize = 12;
 
 export function CatalogueExperience({ category, searchPage = false, initialQuery = "", initialLanguage = "", initialAvailability = "", initialSort = "popular", initialPage = 1 }: Props) {
-  const { products } = useStore();
+  const { products, currency } = useStore();
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [language, setLanguage] = useState(initialLanguage);
@@ -80,7 +80,7 @@ export function CatalogueExperience({ category, searchPage = false, initialQuery
         <div className="space-y-7">
           <div><label className="label" htmlFor="language">Language</label><select id="language" className="input" value={language} onChange={event => change("language", event.target.value)}><option value="">All languages</option>{languages.map(item => <option key={item}>{item}</option>)}</select></div>
           <fieldset><legend className="label">Availability</legend>{[["", "All titles"], ["available", "Available"], ["unavailable", "Out of stock"], ["preorder", "Pre-order"]].map(([value, label]) => <label key={label} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm"><input type="radio" name="availability" checked={availability === value} onChange={() => change("availability", value)} className="h-4 w-4 accent-[var(--action)]" />{label}</label>)}</fieldset>
-          {maxAvailablePrice > 0 && <div><div className="flex items-center justify-between"><label htmlFor="price" className="label">Maximum price</label>{maxPrice > 0 && <span className="text-xs muted">{formatMoney(maxPrice * 100)}</span>}</div><input id="price" type="range" min="0" max={maxAvailablePrice} step="50" value={maxPrice || maxAvailablePrice} onChange={event => { const value = Number(event.target.value); setMaxPrice(value === maxAvailablePrice ? 0 : value); setPage(1); }} className="mt-3 w-full accent-[var(--action)]" /><div className="flex justify-between text-[11px] muted"><span>Any</span><span>{formatMoney(maxAvailablePrice * 100)}</span></div></div>}
+          {maxAvailablePrice > 0 && <div><div className="flex items-center justify-between"><label htmlFor="price" className="label">Maximum price</label>{maxPrice > 0 && <span className="text-xs muted">{formatMoney(maxPrice * 100, currency)}</span>}</div><input id="price" type="range" min="0" max={maxAvailablePrice} step="50" value={maxPrice || maxAvailablePrice} onChange={event => { const value = Number(event.target.value); setMaxPrice(value === maxAvailablePrice ? 0 : value); setPage(1); }} className="mt-3 w-full accent-[var(--action)]" /><div className="flex justify-between text-[11px] muted"><span>Any</span><span>{formatMoney(maxAvailablePrice * 100, currency)}</span></div></div>}
         </div>
       </aside>
       <div className="min-w-0">
