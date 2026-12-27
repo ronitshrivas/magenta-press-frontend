@@ -16,7 +16,7 @@ const formatCompact = (value: number) =>
 
 const formatCount = (value: number) => new Intl.NumberFormat("en-IN").format(value);
 
-export function RevenueOrdersBarChart({ data, metric }: { data: TrendPoint[]; metric: "revenue" | "orders" | "visitors" }) {
+export function SalesChart({ data, previous, metric }: { data: TrendPoint[]; previous: TrendPoint[]; metric: "revenue" | "orders" | "visitors" }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const width = 680;
@@ -26,16 +26,19 @@ export function RevenueOrdersBarChart({ data, metric }: { data: TrendPoint[]; me
   const plotH = height - pad.top - pad.bottom;
 
   const values = data.map(point => (metric === "revenue" ? point.revenueMinor / 100 : metric === "orders" ? point.orders : point.visitors));
-  const maxVal = Math.max(...values, 10) * 1.15;
+  const comparison = metric === "visitors" ? [] : previous.map(point => metric === "revenue" ? point.revenueMinor / 100 : point.orders);
+  const maxVal = Math.max(...values, ...comparison, 10) * 1.15;
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map(t => Math.round(maxVal * t));
   const stepX = plotW / Math.max(data.length, 1);
-  const barW = Math.min(34, Math.max(10, stepX * 0.52));
+  const plot = (samples: number[]) => samples.map((v,i) => [pad.left + (i + .5) * stepX, pad.top + plotH * (1 - v / maxVal)].join(",")).join(" ");
+  const points = plot(values);
   const barColor = metric === "revenue" ? "#9D174D" : metric === "orders" ? "#1D4ED8" : "#0F766E";
   const activePoint = hoveredIdx !== null ? data[hoveredIdx] : null;
 
   return (
     <div className="relative w-full">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full select-none overflow-visible" role="img" aria-label="Revenue and order volume chart">
+      <div className="sales-key"><span>Selected period</span>{comparison.length > 0 && <span>Previous period</span>}</div>
+      <svg className="sales-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={metric + " by date"}>
         {yTicks.map((tick, i) => {
           const y = pad.top + plotH - (tick / maxVal) * plotH;
           return (
@@ -48,18 +51,21 @@ export function RevenueOrdersBarChart({ data, metric }: { data: TrendPoint[]; me
           );
         })}
 
+        <polygon points={[pad.left + stepX / 2 + "," + (pad.top + plotH), points, width - pad.right - stepX / 2 + "," + (pad.top + plotH)].join(" ")} fill={barColor} opacity=".08" />
+        {comparison.length > 0 && <polyline points={plot(comparison)} stroke="#bcaaa2" strokeDasharray="6 5" strokeWidth={2.5} fill="none" />}
+        <polyline points={points} stroke={barColor} strokeWidth={3} fill="none" strokeLinejoin="round" />
         {data.map((point, idx) => {
           const val = metric === "revenue" ? point.revenueMinor / 100 : metric === "orders" ? point.orders : point.visitors;
-          const barH = Math.max(2, (val / maxVal) * plotH);
-          const x = pad.left + idx * stepX + (stepX - barW) / 2;
+          const barH = val / maxVal * plotH;
+          const x = pad.left + idx * stepX + stepX / 2;
           const y = pad.top + plotH - barH;
           const isHovered = hoveredIdx === idx;
           return (
-            <g key={point.label} onMouseEnter={() => setHoveredIdx(idx)} onMouseLeave={() => setHoveredIdx(null)} className="cursor-pointer">
+            <g tabIndex={0} onFocus={() => setHoveredIdx(idx)} onBlur={() => setHoveredIdx(null)} key={point.label} onMouseEnter={() => setHoveredIdx(idx)} onMouseLeave={() => setHoveredIdx(null)} className="cursor-pointer">
               <rect x={pad.left + idx * stepX} y={pad.top} width={stepX} height={plotH + 24} fill="transparent" />
               {isHovered && <rect x={pad.left + idx * stepX + 2} y={pad.top} width={stepX - 4} height={plotH} className="fill-slate-100/80 dark:fill-slate-800/40" rx={3} />}
-              <rect x={x} y={y} width={barW} height={barH} fill={barColor} opacity={hoveredIdx === null || isHovered ? 0.92 : 0.45} rx={2.5} className="transition-opacity duration-150" />
-              <text x={pad.left + idx * stepX + stepX / 2} y={height - 8} textAnchor="middle" className={`font-mono text-[10px] ${isHovered ? "fill-slate-900 font-semibold dark:fill-slate-100" : "fill-slate-500 dark:fill-slate-400"}`}>
+              <circle cx={x} cy={y} r={isHovered ? 6 : 3.5} fill={barColor} />
+              <text x={pad.left + idx * stepX + stepX / 2} y={height - 8} textAnchor="middle" className={`sales-date font-mono text-[10px] ${isHovered ? "fill-slate-900 font-semibold dark:fill-slate-100" : "fill-slate-500 dark:fill-slate-400"}`}>
                 {point.label}
               </text>
             </g>
@@ -76,7 +82,7 @@ export function RevenueOrdersBarChart({ data, metric }: { data: TrendPoint[]; me
             <span>Visitors: <strong className="text-slate-900 dark:text-slate-100">{formatCount(activePoint.visitors)}</strong></span>
           </div>
         ) : (
-          <span className="text-slate-500 dark:text-slate-400">Hover any bar column to inspect exact revenue, order volume, and visitor metrics.</span>
+          <span className="text-slate-500 dark:text-slate-400">Hover over a date to see revenue, orders and visitors.</span>
         )}
       </div>
     </div>

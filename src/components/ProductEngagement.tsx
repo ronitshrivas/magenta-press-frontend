@@ -138,7 +138,7 @@ export function ProductEngagement({ bookId, title }: { bookId: string; title: st
             aria-pressed={likes.likedByMe}
             className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-[15px] font-medium transition-colors ${
               likes.likedByMe
-                ? "border-action bg-action text-paper"
+                ? "border-[#701B3F] bg-[#701B3F] text-paper"
                 : "border-line bg-paper text-ink hover:border-action hover:text-action"
             }`}
           >

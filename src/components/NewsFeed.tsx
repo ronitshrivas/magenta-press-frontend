@@ -107,7 +107,7 @@ export function NewsFeed({
                   aria-pressed={active}
                   className={`inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium transition-colors ${
                     active
-                      ? "border-ink bg-ink text-paper"
+                      ? "border-[#701B3F] bg-[#701B3F] text-paper"
                       : "border-line bg-transparent text-muted hover:border-ink/40 hover:text-ink"
                   }`}
                 >

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Save, Search } from "lucide-react";
+import { AdminEditor } from "@/components/AdminEditor";
+import { Pencil, Search } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { api } from "@/lib/api";
 import { BookLoader } from "@/components/BookLoader";
@@ -10,7 +11,8 @@ import type { AdminRole, Customer } from "@/types";
 export default function CustomersAdmin() {
   const { capabilities, notify } = useStore();
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [draftRoles, setDraftRoles] = useState<Record<string, string>>({});
+  const [editing,setEditing] = useState<Customer>();
+  const [role,setDraftRole] = useState("");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const canSetRoles = capabilities.includes("roles");
@@ -28,12 +30,11 @@ export default function CustomersAdmin() {
     return () => { active = false; window.clearTimeout(timer); };
   }, [notify, query]);
   const setRole = async (customer: Customer) => {
-    const next = draftRoles[customer.id] ?? customer.role ?? "";
-    try {
-      await api.post("admin/roles", { userId: customer.id, role: next || null });
-      setCustomers(current => current.map(item => item.id === customer.id ? { ...item, role: (next || undefined) as AdminRole | undefined } : item));
-      notify("Administrative role updated");
-    } catch (error) { notify(error instanceof Error ? error.message : "Role update failed", "error"); }
+    const next = role;
+    await api.post("admin/roles", { userId: customer.id, role: next || null });
+    setCustomers(current => current.map(item => item.id === customer.id ? { ...item, role: (next || undefined) as AdminRole | undefined } : item));
+    notify("Administrative role updated");
+    setEditing(undefined);
   };
   return (
     <div className="space-y-5">
@@ -68,18 +69,8 @@ export default function CustomersAdmin() {
                 <td className="font-mono tabular-nums">{customer.orderCount}</td>
                 <td className="whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">{new Date(customer.createdAt).toLocaleDateString("en-IN")}</td>
                 <td className="px-4">
-                  <div className="flex items-center gap-2">
-                    <select
-                      className="a-input w-40"
-                      value={draftRoles[customer.id] ?? customer.role ?? ""}
-                      onChange={event => setDraftRoles(current => ({ ...current, [customer.id]: event.target.value }))}
-                      disabled={!canSetRoles}
-                    >
-                      <option value="">Customer</option>
-                      {["super_admin", "admin", "product_manager", "order_manager", "content_manager"].map(item => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}
-                    </select>
-                    <button className="a-icon-btn" disabled={!canSetRoles} onClick={() => void setRole(customer)} aria-label="Save role"><Save size={15} /></button>
-                  </div>
+                  <span className="capitalize">{customer.role?.replaceAll("_"," ") || "Customer"}</span>
+                  {canSetRoles && <button className="a-icon-btn ml-2" aria-label={"Edit role for " + customer.email} onClick={() => {setEditing(customer);setDraftRole(customer.role ?? "");}}><Pencil size={16} /></button>}
                 </td>
               </tr>
             ))}
@@ -87,6 +78,18 @@ export default function CustomersAdmin() {
         </table>
         {!customers.length && !loading && <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">No customer records in this view.</p>}
       </div>
+      {editing && canSetRoles && <AdminEditor title="Edit customer role" submit="Save role" onClose={() => setEditing(undefined)} onSave={() => setRole(editing)}>
+        <div className="editor-stack">
+          <div className="editor-panel"><strong>{editing.displayName}</strong><small>{editing.email}</small></div>
+          <label><span className="a-label">Admin role</span>
+            <select className="a-input" value={role} onChange={event => setDraftRole(event.target.value)}>
+              <option value="">Customer</option>
+              {["super_admin","admin","product_manager","order_manager","content_manager"].map(value =>
+                <option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}
+            </select>
+          </label>
+        </div>
+      </AdminEditor>}
     </div>
   );
 }

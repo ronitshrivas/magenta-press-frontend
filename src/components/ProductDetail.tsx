@@ -1,44 +1,44 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import BookDetail from "@/components/BookDetail";
 import { ProductCard } from "@/components/ProductCard";
-import { ProductEngagement } from "@/components/ProductEngagement";
 import { useStore } from "@/components/StoreProvider";
-import { api } from "@/lib/api";
+import { storefrontPrice } from "@/lib/commerce";
 import type { Product, ProductSummary } from "@/types";
 
 export function ProductDetail({ product: initialProduct, related }: { product: Product; related: ProductSummary[] }) {
-  const { addToCart, currency, products } = useStore();
-  const [product, setProduct] = useState(initialProduct);
-
-  useEffect(() => {
-    setProduct(initialProduct);
-  }, [initialProduct]);
-
-  useEffect(() => {
-    if ((product.currency || "INR").toUpperCase() === currency) return;
-    let active = true;
-    api.get<Product>(`books/${encodeURIComponent(initialProduct.slug)}?currency=${encodeURIComponent(currency)}`)
-      .then(updated => { if (active && updated?.id) setProduct(updated); })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [currency, initialProduct.slug, product.currency]);
-
-  // Prefer currency-matched summaries from the store for related titles.
-  const localizedRelated = related.map(item => products.find(p => p.id === item.id) || item);
+  const { addToCart, currency, products, catalogue } = useStore();
+  const listed = catalogue.find(item => item.id === initialProduct.id);
+  const product = storefrontPrice(listed ? {
+    ...initialProduct, price: listed.price, priceMinor: listed.priceMinor, mrp: listed.mrp,
+    priceUsd: listed.priceUsd ?? initialProduct.priceUsd,
+    priceMinorUsd: listed.priceMinorUsd ?? (listed.priceUsd == null ? initialProduct.priceMinorUsd : null),
+  } : initialProduct, currency);
+  const localizedRelated = related.map(item => products.find(p => p.id === item.id) || storefrontPrice(item, currency));
 
   return (
     <>
       <BookDetail
         product={product}
-        formatLabel={product.binding || product.edition || undefined}
+        formatLabel={product.binding || undefined}
         description={product.description}
-        isbn={product.isbn13 || product.isbn10 || undefined}
         onAddToBag={(item, quantity) => addToCart(item, quantity)}
       />
-      <ProductEngagement bookId={product.id} title={product.title} />
+      {product.description?.trim() && (
+        <section className="border-y border-line bg-surface/40" aria-labelledby="book-description-title">
+          <div className="shell grid gap-7 py-12 sm:py-16 lg:grid-cols-[minmax(220px,0.72fr)_minmax(0,1.8fr)] lg:gap-16 lg:py-24">
+            <header className="lg:pt-1">
+              <p className="eyebrow text-action">The book</p>
+              <h2 id="book-description-title" className="type-section mt-3 max-w-sm">About this book</h2>
+              <span className="mt-6 block h-px w-12 bg-action/70" aria-hidden="true" />
+            </header>
+            <div className="min-w-0 border-t border-line pt-6 text-base leading-8 sm:text-lg sm:leading-9 lg:border-l lg:border-t-0 lg:pl-12 lg:pt-0">
+              <div className="prose-content max-w-[68ch]">{product.description}</div>
+            </div>
+          </div>
+        </section>
+      )}
       {localizedRelated.length > 0 && (
         <section className="shell section-space">
           <div className="mb-8 flex items-end justify-between">
@@ -50,7 +50,7 @@ export function ProductDetail({ product: initialProduct, related }: { product: P
               View all
             </Link>
           </div>
-          <div className="grid grid-cols-2 border-l border-t border-line md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-4">
             {localizedRelated.slice(0, 4).map(item => <ProductCard key={item.id} product={item} />)}
           </div>
         </section>

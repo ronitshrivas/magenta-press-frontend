@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { calculateShipping, canTransitionOrder, cartSubtotal, filterProducts, formatMoney, isServiceablePincode, validQuantity } from "@/lib/commerce";
+import { storefrontPrice, formatProductPrice, calculateShipping, canTransitionOrder, cartSubtotal, filterProducts, formatMoney, isServiceablePincode, validQuantity } from "@/lib/commerce";
 import type { CartLine, ProductSummary, ShippingSettings } from "@/types";
 
 const shipping: ShippingSettings = { baseRateMinor: 9000, freeShippingThresholdMinor: null, serviceablePincodes: [], deliveryEstimate: "", previewAcceptAnySixDigitPin: true };
 const product: ProductSummary = { id: "1", slug: "book", title: "A Book", author: "Author", shortDescription: "Test book description", language: "English", image: "/book.webp", price: 100, priceMinor: 10000, currency: "INR", availability: "available", stock: null, trackInventory: false, category: "books", series: "Series", featured: false, type: "physical_book", status: "published" };
 const line: CartLine = { bookId: "1", quantity: 2, title: "A Book", author: "Author", type: "physical_book", slug: "book", image: "/book.webp", priceMinor: 10000, currency: "INR", language: "English", availability: "available", lineTotalMinor: 20000 };
 describe("commerce invariants", () => {
+  it("uses independently entered prices, retaining the original INR amount and MRP", () => {
+    const book = { ...product, priceUsd: 17.35, priceMinorUsd: 1735, mrp: 120 };
+    const usd = storefrontPrice(book, "USD");
+    expect(usd).toMatchObject({ price: 17.35, priceMinor: 1735, currency: "USD", mrp: null });
+    expect(formatProductPrice(usd)).toBe("$17.35");
+    expect(storefrontPrice(book, "INR")).toMatchObject({ priceMinor: 10000, mrp: 120 });
+  });
+  it("distinguishes zero from missing USD and accepts decimal-only amounts", () => {
+    expect(storefrontPrice({ ...product, priceUsd: 12.46 }, "USD").priceMinor).toBe(1246);
+    expect(formatProductPrice(storefrontPrice({ ...product, priceMinorUsd: 0 }, "USD"))).toBe("$0");
+    const missing = storefrontPrice(product, "USD");
+    expect(missing.availability).toBe("unavailable");
+    expect(formatProductPrice(missing)).toBe("USD unavailable");
+    expect(filterProducts([missing], { maxPriceMinor: 99999 })).toHaveLength(0);
+  });
   it("uses integer minor-unit arithmetic", () => expect(cartSubtotal([line])).toBe(20000));
   it("calculates configured shipping and free threshold", () => { expect(calculateShipping(10000, shipping)).toBe(9000); expect(calculateShipping(10000, { ...shipping, freeShippingThresholdMinor: 10000 })).toBe(0); expect(calculateShipping(0, shipping)).toBe(0); });
   it("enforces quantity and tracked stock bounds", () => { expect(validQuantity(1, null, false)).toBe(true); expect(validQuantity(11, null, false)).toBe(false); expect(validQuantity(2, 1, true)).toBe(false); expect(validQuantity(1, null, true)).toBe(false); });

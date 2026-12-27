@@ -5,11 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, Check, ChevronDown, Heart, Minus, Plus, RotateCw, Share2, ShoppingBag } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
-import { formatMoney } from "@/lib/commerce";
+import { usdMinor, formatProductPrice, formatMoney } from "@/lib/commerce";
 import * as THREE from "three";
 import { BOOK_DEPTH, BOOK_HEIGHT, BOOK_WIDTH, SPINE_COLORS, pageTexture, shadowTexture, spineTexture } from "@/components/bookTextures";
-import type { ProductSummary } from "@/types";
-import { imageUrl } from "@/lib/image-url";
+import type { Product, ProductSummary } from "@/types";
+import { imageUrl, coverUrl } from "@/lib/image-url";
 
 type BookDetailSceneProps = {
   product: ProductSummary;
@@ -115,7 +115,7 @@ function BookDetailScene(props: BookDetailSceneProps) {
     scene.add(root);
 
     const loader = new THREE.TextureLoader();
-    loader.load(imageUrl(product.image), texture => {
+    loader.load(coverUrl(product), texture => {
       if (disposed) { texture.dispose(); return; }
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -277,10 +277,9 @@ function BookDetailScene(props: BookDetailSceneProps) {
 
 // Complete responsive page. The existing 3D renderer above remains self-contained.
 type BookDetailProps = {
-  product: ProductSummary;
+  product: Product;
   formatLabel?: string;
   description?: string;
-  isbn?: string;
   sampleHref?: string;
   /** Connect your real quantity-aware cart operation to enable the quantity selector. */
   onAddToBag?: (product: ProductSummary, quantity: number) => void | Promise<void>;
@@ -291,9 +290,9 @@ export default function BookDetail(props: BookDetailProps) {
 }
 
 function BookDetailContent({
-  product, formatLabel, description, isbn, sampleHref, onAddToBag,
+  product, formatLabel, description, sampleHref, onAddToBag,
 }: BookDetailProps) {
-  const { addToCart, toggleWishlist, wishlist } = useStore();
+  const { addToCart, toggleWishlist, wishlist, currency, setCurrency } = useStore();
   const id = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   const addingRef = useRef(false);
@@ -308,10 +307,13 @@ function BookDetailContent({
   const [shareCopied, setShareCopied] = useState(false);
   const saved = wishlist.includes(product.id);
   const inStock = product.availability === "available";
-  const synopsis = product.shortDescription?.trim();
+  const descriptionIntro = description?.trim().split(/\r?\n+/).map(line => line.trim()).find(line => line && line !== product.title);
+  const synopsis = product.shortDescription?.trim() || (descriptionIntro
+    ? descriptionIntro.length > 240 ? `${descriptionIntro.slice(0, 237).trimEnd()}…` : descriptionIntro
+    : "");
   const meta = [formatLabel, product.language].filter(Boolean);
   const availabilityLabel =
-    inStock ? "In stock" : product.availability === "preorder" ? "Pre-order" : "Out of stock";
+    currency === "USD" && usdMinor(product) == null ? "USD unavailable" : inStock ? "In stock" : product.availability === "preorder" ? "Pre-order" : "Out of stock";
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -386,7 +388,7 @@ function BookDetailContent({
               )}
               {(!ready || unavailable) && (
                 <div className="mp-bd-fallback">
-                  <Image src={imageUrl(product.image)} alt={`Cover of ${product.title}`}
+                  <Image src={coverUrl(product)} alt={`Cover of ${product.title}`}
                     fill sizes="(max-width: 767px) 180px, 300px" priority
                     className="mp-bd-cover-image" />
                 </div>
@@ -411,12 +413,22 @@ function BookDetailContent({
             </header>
 
             <div className="mp-bd-price-row">
-              <span className="mp-bd-price">{formatMoney(product.priceMinor, product.currency)}</span>
-              <span className={`mp-bd-stock ${inStock ? "is-available" : ""}`}>
-                <span className="mp-bd-stock-dot" aria-hidden="true" />{availabilityLabel}
+              <span className="mp-bd-price-stack">
+                <span className="mp-bd-price">{formatProductPrice(product)}</span>
+                {product.mrp != null && product.mrp * 100 > product.priceMinor && <del className="mp-bd-mrp">MRP {formatMoney(Math.round(product.mrp * 100), product.currency)}</del>}
               </span>
+              <div className="mp-bd-price-controls">
+                <span className={`mp-bd-stock ${inStock ? "is-available" : ""}`}>
+                  <span className="mp-bd-stock-dot" aria-hidden="true" />{availabilityLabel}
+                </span>
+                <div className="mp-bd-currency-toggle" role="group" aria-label="Display price in">
+                  <button type="button" aria-pressed={currency === "INR"} onClick={() => setCurrency("INR")}>₹ INR</button>
+                  <button type="button" aria-pressed={currency === "USD"} onClick={() => setCurrency("USD")}>$ USD</button>
+                </div>
+              </div>
             </div>
             {synopsis && <p className="mp-bd-synopsis">{synopsis}</p>}
+            {product.shippingNote?.trim() && <p className="mp-bd-shipping-note"><strong>Shipping:</strong> {product.shippingNote.trim()}</p>}
 
             <div className="mp-bd-purchase">
               {onAddToBag && (
@@ -462,13 +474,20 @@ function BookDetailContent({
               <details>
                 <summary>Book details <ChevronDown size={18} aria-hidden="true" /></summary>
                 <div className="mp-bd-detail-body">
-                  {(description || synopsis) && <p>{description || synopsis}</p>}
                   <dl>
                     {product.author && <div><dt>Author</dt><dd>{product.author}</dd></div>}
+                    {product.publisher && <div><dt>Publisher</dt><dd>{product.publisher}</dd></div>}
                     {product.language && <div><dt>Language</dt><dd>{product.language}</dd></div>}
                     {formatLabel && <div><dt>Format</dt><dd>{formatLabel}</dd></div>}
-                    {isbn && <div><dt>ISBN</dt><dd>{isbn}</dd></div>}
+                    {product.edition && <div><dt>Edition</dt><dd>{product.edition}</dd></div>}
+                    {product.pages != null && <div><dt>Pages</dt><dd>{product.pages}</dd></div>}
+                    {product.isbn13 && <div><dt>ISBN-13</dt><dd>{product.isbn13}</dd></div>}
+                    {product.isbn10 && <div><dt>ISBN-10</dt><dd>{product.isbn10}</dd></div>}
+                    {product.productCode && <div><dt>Product code</dt><dd>{product.productCode}</dd></div>}
+                    {product.sku && product.sku !== product.productCode && <div><dt>SKU</dt><dd>{product.sku}</dd></div>}
                     {product.series && <div><dt>Series</dt><dd>{product.series}</dd></div>}
+                    {product.seriesCode && <div><dt>Series code</dt><dd>{product.seriesCode}</dd></div>}
+                    {product.collection && <div><dt>Collection</dt><dd>{product.collection}</dd></div>}
                   </dl>
                 </div>
               </details>
@@ -488,9 +507,9 @@ function BookDetailContent({
 
 const BOOK_DETAIL_CSS = `
 .mp-book-detail {
-  --bd-bg:#f4eee1; --bd-ink:#26211d; --bd-muted:#6a6056;
-  --bd-brand:#990b50; --bd-hover:#78083d; --bd-line:#cfc3b3;
-  --bd-border:#a39280; --bd-success:#39773b;
+  --bd-bg:var(--bg); --bd-ink:#26211d; --bd-muted:#6a6056;
+  --bd-brand:var(--wine); --bd-hover:var(--wine); --bd-line:var(--line);
+  --bd-border:var(--border); --bd-success:#39773b;
   background:var(--bd-bg); color:var(--bd-ink);
   font-family:var(--font-sans), system-ui, sans-serif; width:100%;
 }
@@ -523,12 +542,19 @@ const BOOK_DETAIL_CSS = `
 .mp-bd-heading h1 { margin:0;font-family:var(--font-editorial), Georgia, serif;font-weight:400;letter-spacing:-.02em;line-height:1.12;font-size:clamp(28px,3.4vw,48px);overflow-wrap:break-word }
 .mp-bd-author { color:var(--bd-brand);font-weight:500;font-size:16px;margin:10px 0 0;line-height:1.4 }
 .mp-bd-meta { color:var(--bd-muted);font-size:14px;line-height:1.5;margin:6px 0 0 }
-.mp-bd-price-row { border-top:1px solid var(--bd-line);border-bottom:1px solid var(--bd-line);padding:13px 0;display:flex;align-items:center;gap:18px;flex-wrap:wrap }
+.mp-bd-price-row { border-top:1px solid var(--bd-line);border-bottom:1px solid var(--bd-line);padding:13px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap }
+.mp-bd-price-controls { display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0 }
+.mp-bd-currency-toggle { display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--bd-line);border-radius:999px;background:transparent;flex:none }
+.mp-bd-currency-toggle button { min-height:30px;padding:0 9px;border:0;border-radius:999px;background:transparent;color:var(--bd-muted);font-size:11px;font-weight:600;white-space:nowrap }
+.mp-bd-currency-toggle button[aria-pressed="true"] { background:var(--bd-brand);color:#fff }
+.mp-bd-price-stack { display:flex;flex-direction:column;align-items:flex-start;gap:3px }
 .mp-bd-price { font-family:var(--font-sans), system-ui, sans-serif;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15 }
+.mp-bd-mrp { color:var(--bd-muted);font-size:12px;font-weight:400;line-height:1.2 }
 .mp-bd-stock { display:inline-flex;align-items:center;gap:7px;color:var(--bd-muted);font-size:13px;font-weight:500;border-left:1px solid var(--bd-line);padding-left:18px }
 .mp-bd-stock-dot { width:8px;height:8px;border-radius:50%;background:#9b7961;flex:none }
 .mp-bd-stock.is-available .mp-bd-stock-dot { background:var(--bd-success) }
-.mp-bd-synopsis { margin:0;color:var(--bd-muted);font-size:15px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden }
+.mp-bd-synopsis { margin:0;color:var(--bd-muted);font-size:15px;line-height:1.55;white-space:pre-line }
+.mp-bd-shipping-note { margin:-6px 0 0;padding:10px 12px;border-left:2px solid var(--bd-brand);background:rgb(112 27 63 / .05);color:var(--bd-ink);font-size:13px;line-height:1.5;white-space:pre-line }
 .mp-bd-purchase { display:flex;align-items:stretch;gap:12px;min-width:0 }
 .mp-bd-quantity { flex:0 0 auto;display:flex;align-items:center;border:1px solid var(--bd-border);border-radius:8px;overflow:visible }
 .mp-bd-quantity button { width:44px;min-height:46px;display:grid;place-items:center;background:transparent;border:0 }

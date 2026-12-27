@@ -1,13 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { Save } from "lucide-react";
+import { AdminEditor } from "@/components/AdminEditor";
+import Image from "next/image";
+import { coverUrl } from "@/lib/image-url";
+import type { ProductSummary } from "@/types";
 import { useStore } from "@/components/StoreProvider";
 
 export default function InventoryAdmin() {
-  const { products, adjustInventory, notify } = useStore();
-  const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const update = async (id: string) => { const quantity = Number(quantities[id]); try { await adjustInventory(id, quantity); } catch (error) { notify(error instanceof Error ? error.message : "Inventory update failed", "error"); } };
+  const { products, adjustInventory } = useStore();
+  const [item,setItem] = useState<ProductSummary>();
+  const [mode,setMode] = useState("set");
+  const [quantity,setQuantity] = useState("");
+  const [reason,setReason] = useState("");
+  const current = item?.stock ?? 0;
+  const next = mode === "set" ? Number(quantity) : current + Number(quantity) * (mode === "remove" ? -1 : 1);
+  const save = async () => {
+    if (!item || !quantity || !Number.isSafeInteger(next) || next < 0) throw new Error("Enter a quantity that leaves at least zero copies.");
+    if (!reason.trim()) throw new Error("Enter a reason for the adjustment.");
+    await adjustInventory(item.id,next,reason.trim());
+    setItem(undefined);
+  };
   return (
     <div className="space-y-5">
       <div>
@@ -19,7 +32,7 @@ export default function InventoryAdmin() {
       <div className="a-card overflow-x-auto">
         <table className="admin-table">
           <thead>
-            <tr><th className="px-4">Product</th><th>Availability</th><th>Tracking</th><th className="text-right">Current stock</th><th>New quantity</th><th className="px-4 text-right"><span className="sr-only">Save</span></th></tr>
+            <tr><th className="px-4">Product</th><th>Availability</th><th>Tracking</th><th className="text-right">Current stock</th><th className="text-right">Action</th></tr>
           </thead>
           <tbody>
             {products.map(product => (
@@ -33,26 +46,34 @@ export default function InventoryAdmin() {
                   ? <span className="font-medium text-emerald-700 dark:text-emerald-400">Tracked</span>
                   : <span className="text-slate-400 dark:text-slate-500">Not tracked</span>}</td>
                 <td className="text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">{product.trackInventory ? product.stock ?? 0 : "—"}</td>
-                <td>
-                  <input
-                    className="a-input w-28"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={quantities[product.id] ?? ""}
-                    onChange={event => setQuantities(current => ({ ...current, [product.id]: event.target.value }))}
-                    placeholder="Quantity"
-                    aria-label={`Stock for ${product.title}`}
-                  />
-                </td>
-                <td className="px-4 text-right">
-                  <button className="a-icon-btn" disabled={quantities[product.id] === undefined} onClick={() => void update(product.id)} aria-label={`Save stock for ${product.title}`}><Save size={15} /></button>
+                <td className="text-right">
+                  <button className="a-btn a-btn-outline" onClick={() => {
+                    setItem(product); setMode("set"); setQuantity(""); setReason("");
+                  }}>Adjust stock</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {item && <AdminEditor title="Adjust stock" submit="Update stock" onSave={save} onClose={() => setItem(undefined)}>
+        <div className="editor-stack">
+          <div className="editor-panel flex items-center gap-4">
+            <Image width={42} height={63} alt="" src={coverUrl(item)} />
+            <div><strong>{item.title}</strong><small>{item.language}</small></div>
+          </div>
+          <div className="flex justify-between">Current stock <strong>{item.trackInventory ? current + " copies" : "Not tracked"}</strong></div>
+          <label><span className="a-label">Adjustment</span>
+            <select className="a-input" value={mode} onChange={event => setMode(event.target.value)}>
+              <option value="set">Set quantity</option>
+              {item.trackInventory && <><option value="add">Add copies</option><option value="remove">Remove copies</option></>}
+            </select>
+          </label>
+          <label><span className="a-label">Quantity</span><input className="a-input" required type="number" min="0" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
+          <label><span className="a-label">Reason</span><input className="a-input" required maxLength={180} placeholder="e.g. Warehouse recount" value={reason} onChange={event => setReason(event.target.value)} /></label>
+          <div className="flex justify-between">New stock <strong>{quantity ? next : "Pending"}</strong></div>
+        </div>
+      </AdminEditor>}
     </div>
   );
 }

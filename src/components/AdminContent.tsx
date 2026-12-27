@@ -1,21 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Save } from "lucide-react";
+import { AdminEditor } from "@/components/AdminEditor";
+import { Check, Pencil } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import type { ContentPage } from "@/types";
 
 export function AdminContent({ initialPages }: { initialPages: ContentPage[] }) {
   const { cms, products, pageOverrides, enquiries, capabilities, saveCms, savePage, resolveEnquiry, refreshAdminEnquiries, notify } = useStore();
+  const [editor,setEditor] = useState<"home" | "page" | null>(null);
   const [draftCms, setDraftCms] = useState(cms);
   const [pages, setPages] = useState(initialPages);
   const [slug, setSlug] = useState(initialPages[0]?.slug || "about");
   const blank = (value: string): ContentPage => ({ slug: value, title: "", content: "", shortDescription: "", sourceUrl: "" });
   const source = pageOverrides[slug] || pages.find(page => page.slug === slug) || blank(slug);
   const [pageDraft, setPageDraft] = useState(source);
-  const [busy, setBusy] = useState(false);
   const choosePage = (next: string) => { setSlug(next); setPageDraft(pageOverrides[next] || pages.find(page => page.slug === next) || blank(next)); };
-  const run = async (operation: () => Promise<void>) => { setBusy(true); try { await operation(); } catch (error) { notify(error instanceof Error ? error.message : "Content save failed", "error"); } finally { setBusy(false); } };
   const canSeeEnquiries = capabilities.includes("customers");
   useEffect(() => { if (canSeeEnquiries) void refreshAdminEnquiries().catch(() => undefined); }, [canSeeEnquiries, refreshAdminEnquiries]);
   const persistPage = async () => {
@@ -29,9 +29,19 @@ export function AdminContent({ initialPages }: { initialPages: ContentPage[] }) 
         <h2 className="a-title mt-1 text-2xl">Homepage & pages</h2>
       </div>
 
-      <section className="a-card p-5 sm:p-6">
-        <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">Homepage</h3>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <section className="a-card">
+        <div className="editor-list-row">
+          <div><strong>Homepage</strong><small>Hero text and featured books</small></div>
+          <button className="a-btn a-btn-outline" onClick={() => {setDraftCms(cms);setEditor("home");}}><Pencil size={15} />Edit homepage</button>
+        </div>
+        {pages.map(page => <div className="editor-list-row" key={page.slug}>
+          <div><strong>{pageOverrides[page.slug]?.title || page.title}</strong><small>/page/{page.slug}</small></div>
+          <button className="a-btn a-btn-outline" onClick={() => {choosePage(page.slug);setEditor("page");}} aria-label={"Edit " + page.title}><Pencil size={15} />Edit</button>
+        </div>)}
+      </section>
+      {editor === "home" && <AdminEditor size="medium" title="Edit homepage" submit="Save homepage" onClose={() => setEditor(null)}
+        onSave={async () => {await saveCms(draftCms);setEditor(null);}}>
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="sm:col-span-2"><span className="a-label">Announcement</span><input className="a-input" value={draftCms.announcement} onChange={event => setDraftCms({ ...draftCms, announcement: event.target.value })} /></label>
           <label><span className="a-label">Hero eyebrow</span><input className="a-input" value={draftCms.heroEyebrow} onChange={event => setDraftCms({ ...draftCms, heroEyebrow: event.target.value })} /></label>
           <label><span className="a-label">Hero title</span><input className="a-input" value={draftCms.heroTitle} onChange={event => setDraftCms({ ...draftCms, heroTitle: event.target.value })} /></label>
@@ -53,20 +63,21 @@ export function AdminContent({ initialPages }: { initialPages: ContentPage[] }) 
             ))}
           </div>
         </fieldset>
-        <button className="a-btn a-btn-rose mt-5" disabled={busy} onClick={() => void run(() => saveCms(draftCms))}><Save size={15} />Save homepage</button>
-      </section>
 
-      <section className="a-card p-5 sm:p-6">
-        <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">Information pages</h3>
-        <label className="mt-4 block max-w-sm"><span className="a-label">Page</span><select className="a-input" value={slug} onChange={event => choosePage(event.target.value)}>{pages.map(page => <option key={page.slug} value={page.slug}>{page.title}</option>)}</select></label>
-        <div className="mt-4 grid gap-4">
+      </AdminEditor>}
+      {editor === "page" && <AdminEditor size="medium" title="Edit page" submit="Save page" onClose={() => setEditor(null)}
+        onSave={async () => {
+          if (!pageDraft.title.trim()) throw new Error("Enter a page title.");
+          await persistPage();
+          setEditor(null);
+        }}>
+        <div className="editor-stack">
           <label><span className="a-label">Title</span><input className="a-input" value={pageDraft.title} onChange={event => setPageDraft({ ...pageDraft, title: event.target.value })} /></label>
           <label><span className="a-label">Short description</span><textarea className="a-input min-h-20" value={pageDraft.shortDescription} onChange={event => setPageDraft({ ...pageDraft, shortDescription: event.target.value })} /></label>
-          <label><span className="a-label">Content (plain text; blank lines create paragraphs)</span><textarea className="a-input min-h-72 font-mono" value={pageDraft.content} onChange={event => setPageDraft({ ...pageDraft, content: event.target.value })} /></label>
+          <label><span className="a-label">Content</span><textarea className="a-input min-h-56" value={pageDraft.content} onChange={event => setPageDraft({ ...pageDraft, content: event.target.value })} /></label>
         </div>
-        <button className="a-btn a-btn-rose mt-5" disabled={busy || !pageDraft.title.trim()} onClick={() => void run(persistPage)}><Save size={15} />Save page</button>
-      </section>
 
+      </AdminEditor>}
       <section className="a-card">
         <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">Enquiries</h3>

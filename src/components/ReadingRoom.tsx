@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import React, { ComponentType, CSSProperties, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Search, ShoppingBag, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
-import { imageUrl } from "@/lib/image-url";
-import { filterProducts, formatMoney, searchProducts } from "@/lib/commerce";
+import { ProductCard } from "./ProductCard";
+import { coverUrl } from "@/lib/image-url";
+import { filterProducts, hasPrice, formatProductPrice, formatMoney, searchProducts } from "@/lib/commerce";
 import type { Availability, Category, ProductSummary } from "@/types";
 
 const SPINE_COLORS = ["#721b3c", "#263e37", "#9a583b", "#353149", "#7b3130", "#4a5a68", "#7b6136", "#442d3a"];
@@ -16,6 +17,12 @@ type View = (typeof VIEWS)[number];
 const pageSize = 36;
 const DEFAULT_ASPECT = 0.72;
 
+const USD_RANGES = [
+  { id: "under-5", label: "Under $5", min: 0, max: 500 },
+  { id: "5-10", label: "$5 to $10", min: 500, max: 1000 },
+  { id: "10-20", label: "$10 to $20", min: 1000, max: 2000 },
+  { id: "above-20", label: "$20 & above", min: 2000, max: Infinity }
+];
 const PRICE_RANGES = [
   { id: "under-250", label: "Under ₹250", min: 0, max: 25000 },
   { id: "250-500", label: "₹250 – ₹500", min: 25000, max: 50000 },
@@ -86,8 +93,8 @@ function catalogueResults(base: ProductSummary[], query: string, facets: Facets,
   const availabilityFiltered = availabilities.length ? result.filter(product => availabilities.includes(product.availability)) : result;
   const languages = facets.language ? facets.language.split(",") : [];
   const languageFiltered = languages.length ? availabilityFiltered.filter(product => languages.includes(product.language)) : availabilityFiltered;
-  const ranges = facets.price ? facets.price.split(",").map(id => PRICE_RANGES.find(item => item.id === id)).filter(Boolean) : [];
-  const priced = ranges.length ? languageFiltered.filter(product => ranges.some(range => range && product.priceMinor >= range.min && product.priceMinor < range.max)) : languageFiltered;
+  const ranges = facets.price ? facets.price.split(",").map(id => (base[0]?.currency === "USD" ? USD_RANGES : PRICE_RANGES).find(item => item.id === id)).filter(Boolean) : [];
+  const priced = ranges.length ? languageFiltered.filter(product => hasPrice(product) && ranges.some(range => range && product.priceMinor >= range.min && product.priceMinor < range.max)) : languageFiltered;
   const selectedSeries = facets.series ? facets.series.split(",") : [];
   return selectedSeries.length ? priced.filter(product => selectedSeries.includes(product.series || "")) : priced;
 }
@@ -129,7 +136,7 @@ const BookSolid = React.memo(function BookSolid({ product, geo, spine, priority 
   >
     <div className="rr-book-face rr-book-front">
       <Image
-        src={imageUrl(product.image)} alt="" fill sizes="180px" priority={priority} draggable={false}
+        src={coverUrl(product)} alt="" fill sizes="180px" priority={priority} draggable={false}
         style={{ objectFit: "cover" }}
       />
     </div>
@@ -141,9 +148,9 @@ const BookSolid = React.memo(function BookSolid({ product, geo, spine, priority 
 });
 
 export function ReadingRoom({ category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialPrice = "", initialSeries = "", initialSort = "popular", initialPage = 1, shelfOnly = false }: Props) {
-  const { products, addToCart } = useStore();
+  const { products, currency, addToCart } = useStore();
   const router = useRouter();
-  const [view, setView] = useState<View>("spines");
+  const [view, setView] = useState<View>(shelfOnly ? "spines" : "grid");
   const [query, setQuery] = useState(initialQuery);
   const [language, setLanguage] = useState(initialLanguage);
   const [availability, setAvailability] = useState(initialAvailability as Availability | "");
@@ -170,7 +177,12 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     } catch { /* storage may be unavailable */ }
   }, [shelfOnly]);
 
-  const base = useMemo(() => category ? products.filter(product => product.category === category.slug) : products, [category, products]);
+  const base = useMemo(() => {
+    if (!category) return products;
+    if (category.slug === "books") return products.filter(product =>
+      product.category === "books" || product.type === "physical_book" || product.type === "ebook");
+    return products.filter(product => product.category === category.slug || product.category === category.id);
+  }, [category, products]);
   const languages = useMemo(() => [...new Set(base.map(product => product.language).filter(Boolean))].sort(), [base]);
   const seriesOptions = useMemo(() => [...new Set(base.map(product => product.series).filter(Boolean))].sort(), [base]);
   const facets = useMemo<Facets>(() => ({ language, availability, price, series }), [language, availability, price, series]);
@@ -178,7 +190,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const showSeries = seriesOptions.length > 1 || Boolean(series) || Boolean(draft.series);
   const options: Record<FacetKey, FilterOption[]> = {
     language: [{ value: "", label: "All languages" }, ...languages.map(item => ({ value: item, label: item }))],
-    price: PRICE_RANGES.map(range => ({ value: range.id, label: range.label })),
+    price: (currency === "USD" ? USD_RANGES : PRICE_RANGES).map(range => ({ value: range.id, label: range.label })),
     availability: AVAILABILITY_OPTIONS,
     series: [{ value: "", label: "All series" }, ...seriesOptions.flatMap(item => item ? [{ value: item, label: item }] : [])]
   };
@@ -343,7 +355,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     {shelfOnly ? <div className="mb-1 flex flex-wrap items-end justify-between gap-2"><div><p className="rr-eyebrow">MagentaPress — The reading room</p><h2 className="rr-title">New on the shelf<span>.</span></h2></div><span className="rr-control-label">Latest first</span></div> : <div className="rr-introduction rr-catalogue-heading">
       <div className="rr-catalogue-heading-copy">
         <div className="rr-catalogue-title-row">
-          <h1 className="rr-title">{heading}<span>.</span></h1>
+          <div className="press"><p className="eyebrow">The collection</p><h1>{category?.slug === "books" ? "All books" : heading}</h1></div>
           <button ref={filterTriggerRef} type="button" className="rr-catalogue-filter-icon" onClick={openFilters} aria-label="Open filters" aria-haspopup="dialog" aria-expanded={filtersOpen}>
             <SlidersHorizontal size={19} strokeWidth={1.8} aria-hidden="true" />
             {activeKeys.length > 0 && <span className="rr-catalogue-filter-count" aria-label={`${activeKeys.length} active`}>{activeKeys.length}</span>}
@@ -351,7 +363,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
         </div>
       </div>
       <div className="rr-catalogue-heading-search">
-        <form className="rr-catalogue-search rr-reading-room-search" role="search" style={{ borderBottom: "3px solid #8d2450", borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }} onSubmit={event => {
+        <form className="rr-catalogue-search rr-reading-room-search" role="search" onSubmit={event => {
           event.preventDefault(); cancelSearchSync(); setPage(1); syncUrl({ q: query.trim() });
         }}>
           <Search size={18} strokeWidth={1.7} aria-hidden="true" />
@@ -441,35 +453,14 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
             <span className="rr-hover-card" aria-hidden="true">
               <span className="rr-hover-title">{product.title}</span>
               {product.author && <span className="rr-hover-author">{product.author}</span>}
-              <span className="rr-hover-price">{formatMoney(product.priceMinor, product.currency)}</span>
+              <span className="rr-price-stack"><span className="rr-hover-price">{formatProductPrice(product)}</span>{product.mrp != null && product.mrp * 100 > product.priceMinor && <del className="rr-old-price">{formatMoney(Math.round(product.mrp * 100), product.currency)}</del>}</span>
             </span>
             {product.availability !== "available" && <span className="rr-slot-badge">Unavailable</span>}
           </div>;
         })}
       </div>)}
-      {view === "grid" && <div className="rr-card-grid">
-        {visible.map((product, index) => {
-          const geo = geometryFor(product);
-          return <article className="rr-product-card" key={product.id}>
-            <Link className="rr-card-stage rr-slot-trigger" href={`/${product.slug}`} aria-label={`View ${product.title}`} title={product.title}>
-              <span className="rr-mini-position" style={{ "--book-w": `${geo.width}px`, "--book-h": `${geo.height}px` } as CSSProperties}>
-                <BookSolid product={product} geo={geo} spine={spineColorOf(product)} priority={safePage === 1 && index < 5} />
-              </span>
-            </Link>
-            <div className="rr-card-info">
-              <h3>{product.title}</h3>
-              <p className="rr-card-meta">{product.language} · {product.author}</p>
-              <p className="rr-card-description">{product.shortDescription || "Publisher description not yet available."}</p>
-              <div className="rr-card-footer">
-                <span className="rr-price">{formatMoney(product.priceMinor, product.currency)}</span>
-                <Link className="rr-text-button" href={`/${product.slug}`}>Read more ↗</Link>
-                <button type="button" className="rr-quick-add" onClick={() => addToCart(product)} disabled={product.availability !== "available"}>
-                  <ShoppingBag size={14} aria-hidden="true" />{product.availability === "available" ? "Add to bag" : "Unavailable"}
-                </button>
-              </div>
-            </div>
-          </article>;
-        })}
+      {view === "grid" && <div className="catalogue-books">
+        {visible.map((product, index) => <ProductCard key={product.id} product={product} priority={safePage === 1 && index < 4} />)}
       </div>}
       {view === "list" && <div className="rr-card-list">
         {visible.map((product, index) => {
@@ -485,7 +476,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
               <p className="rr-card-meta">{product.language} · {product.author}</p>
               <p className="rr-card-description">{product.shortDescription || "Publisher description not yet available."}</p>
               <div className="rr-card-footer">
-                <span className="rr-price">{formatMoney(product.priceMinor, product.currency)}</span>
+                <span className="rr-price-stack"><span className="rr-price">{formatProductPrice(product)}</span>{product.mrp != null && product.mrp * 100 > product.priceMinor && <del className="rr-old-price">{formatMoney(Math.round(product.mrp * 100), product.currency)}</del>}</span>
                 <Link className="rr-text-button" href={`/${product.slug}`}>Read more ↗</Link>
                 <button type="button" className="rr-quick-add" onClick={() => addToCart(product)} disabled={product.availability !== "available"}>
                   <ShoppingBag size={14} aria-hidden="true" />{product.availability === "available" ? "Add to bag" : "Unavailable"}
@@ -562,8 +553,8 @@ const CATALOGUE_CSS = `
 .rr-catalogue, .rr-catalogue-dialog, .rr-catalogue-empty {
   --rc-ink: #29251f;
   --rc-muted: #665e55;
-  --rc-accent: #8d2450;
-  --rc-accent-hover: #701b3d;
+  --rc-accent: #701B3F;
+  --rc-accent-hover: #701B3F;
   --rc-surface: #fcfaf5;
   --rc-field: #fffdf9;
   --rc-border: #998e81;

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FileText, Package, Search } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
-import { formatMoney } from "@/lib/commerce";
+import { formatProductPrice } from "@/lib/commerce";
 
 const PAGE_SHORTCUTS = [
   { href: "/admin", label: "Overview", hint: "Revenue, order volume & category charts" },
@@ -100,7 +100,7 @@ export function AdminCommandPalette({ open, onClose }: { open: boolean; onClose:
                       <div className="truncate font-mono text-xs text-slate-500 dark:text-slate-400">{product.id}</div>
                     </div>
                   </div>
-                  <span className="shrink-0 font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">{formatMoney(product.priceMinor)}</span>
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">{formatProductPrice(product)}</span>
                 </button>
               ))}
             </div>

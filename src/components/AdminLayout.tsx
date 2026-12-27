@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PressBrand } from "./Header";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Boxes, ChevronRight, ExternalLink, FileText, LayoutGrid, Mail, Menu, Moon, Package, Search, Settings, Shield, ShoppingBag, Sun, Tags, Users, X } from "lucide-react";
+import { BarChart3, Boxes, ArrowUpRight, Store, PanelLeft, LogOut, FileText, LayoutGrid, Mail, Menu, Moon, Package, Search, Settings, Shield, ShoppingBag, Sun, Tags, Users, X } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
 import { AdminCommandPalette } from "@/components/AdminCommandPalette";
@@ -57,14 +58,16 @@ const PAGE_TITLES: [RegExp, string][] = [
 ];
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, role, capabilities, hydrated } = useStore();
+  const { user, role, capabilities, hydrated, logout } = useStore();
   const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileNavOpen(false);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setSearchOpen(prev => !prev);
@@ -97,7 +100,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
   if (!hydrated) {
     return (
-      <div className="admin-console flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="admin-console admin-gate flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="w-64 space-y-3">
           <div className="flex min-h-40 items-center justify-center rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"><BookLoader size="lg" label="Loading admin panel" /></div>
         </div>
@@ -107,9 +110,9 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
   if (!user) {
     return (
-      <div className="admin-console flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
+      <div className="admin-console admin-gate flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
         <div className="a-card w-full max-w-md p-8 text-center">
-          <span className="mx-auto flex h-9 w-9 items-center justify-center rounded bg-rose-900 font-display text-xs font-bold text-white">MP</span>
+          <div className="press"><PressBrand /></div>
           <p className="a-eyebrow mt-5">Restricted workspace</p>
           <h1 className="a-title mt-1 text-2xl">Administrator sign in.</h1>
           <p className="mt-3 text-[13px] text-slate-500 dark:text-slate-400">Use an account with an approved administrative role.</p>
@@ -121,9 +124,9 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
   if (!role) {
     return (
-      <div className="admin-console flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
+      <div className="admin-console admin-gate flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
         <div className="a-card w-full max-w-md p-8 text-center">
-          <span className="mx-auto flex h-9 w-9 items-center justify-center rounded bg-rose-900 font-display text-xs font-bold text-white">MP</span>
+          <div className="press"><PressBrand /></div>
           <p className="a-eyebrow mt-5">Permission required</p>
           <h1 className="a-title mt-1 text-2xl">No admin role is assigned.</h1>
           <p className="mt-3 text-[13px] text-slate-500 dark:text-slate-400">Ask a super admin to grant a role. Hiding this page is not treated as authorization — every API call is verified by the server.</p>
@@ -133,61 +136,38 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const initials = (user.email || "A").slice(0, 2).toUpperCase();
+  const initials = (user.displayName || user.email).split(/\s+/).map(part => part[0]).join("").slice(0,2).toUpperCase();
   const visibleGroups = navGroups
     .map(group => ({ ...group, items: group.items.filter(item => !item.capability || capabilities.includes(item.capability)) }))
     .filter(group => group.items.length > 0);
 
   const sidebarContent = (
-    <div className="flex h-full flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      {/* Brand lockup */}
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
-        <Link href="/admin" onClick={() => setMobileNavOpen(false)} className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-rose-900 font-display text-xs font-bold text-white">MP</span>
-          <div className="min-w-0">
-            <div className="truncate font-display text-sm font-semibold text-slate-900 dark:text-slate-100">MagentaPress</div>
-            <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">Operations Console</div>
-          </div>
-        </Link>
-        <button onClick={() => setMobileNavOpen(false)} className="a-icon-btn lg:hidden" aria-label="Close menu">
-          <X className="h-4 w-4" />
-        </button>
+    <div className="admin-sidebar flex h-full flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <div className="press workspace-brand">
+        <PressBrand />
+        <button onClick={() => setMobileNavOpen(false)} className="a-icon-btn lg:hidden" aria-label="Close menu"><X size={18} /></button>
       </div>
 
-      {/* Quick search trigger */}
-      <div className="border-b border-slate-100 p-3 dark:border-slate-800/80">
-        <button
-          onClick={() => setSearchOpen(true)}
-          className="flex w-full items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:border-slate-600"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Search className="h-3.5 w-3.5" />
-            <span>Search workspace...</span>
-          </span>
-          <kbd className="rounded border border-slate-200 px-1 font-mono text-[10px] text-slate-400 dark:border-slate-700">⌘K</kbd>
-        </button>
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-3" aria-label="Admin navigation">
+      <nav className="workspace-nav" aria-label="Admin navigation">
         {visibleGroups.map(group => (
           <div key={group.heading}>
-            <div className="mb-1.5 px-2.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">{group.heading}</div>
+            <div className="workspace-group">{group.heading}</div>
             <div className="space-y-0.5">
               {group.items.map(({ href, label, icon: Icon }) => {
                 const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
                 return (
                   <Link
                     key={href}
+                    aria-current={active ? "page" : undefined}
                     href={href}
                     onClick={() => setMobileNavOpen(false)}
                     className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded px-2.5 py-2 text-[13px] font-medium transition-colors ${
                       active
-                        ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                        ? "bg-[#701B3F] text-white"
                         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0 opacity-85" />
+                    <Icon className="h-[19px] w-[19px] shrink-0" />
                     <span className="truncate">{label}</span>
                   </Link>
                 );
@@ -197,28 +177,11 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      {/* Signed-in operator footer */}
-      <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-slate-900 text-xs font-semibold text-white dark:bg-slate-700">{initials}</div>
-            <div className="min-w-0">
-              <div className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">{user.email}</div>
-              <div className="text-[11px] capitalize text-slate-500 dark:text-slate-400">{role.replaceAll("_", " ")}</div>
-            </div>
-          </div>
-          <button
-            onClick={() => setDarkMode(value => !value)}
-            title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-            className="shrink-0 rounded border border-slate-200 p-1.5 text-slate-600 transition-colors hover:bg-white dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-        <p className="mt-3 text-[11px] leading-4 text-slate-400 dark:text-slate-500">
-          Every privileged mutation is authorized and audited by the server.
-        </p>
+      <div className="workspace-mountains" />
+      <div className="operator">
+        <span>{initials}</span>
+        <div><strong>{user.displayName || user.email}</strong><small>{role.replaceAll("_"," ")}</small></div>
+        <button className="a-icon-btn" aria-label="Sign out" onClick={() => void logout()}><LogOut size={17} /></button>
       </div>
     </div>
   );
@@ -226,7 +189,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="admin-console flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-[252px] shrink-0 lg:block">{sidebarContent}</aside>
+      {!collapsed && <aside className="sticky top-0 hidden h-screen w-[244px] shrink-0 lg:block">{sidebarContent}</aside>}
 
       {/* Mobile drawer */}
       {mobileNavOpen && (
@@ -238,27 +201,18 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              onClick={() => setMobileNavOpen(true)}
-              className="a-icon-btn -ml-1.5 lg:hidden"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="hidden whitespace-nowrap text-slate-500 dark:text-slate-400 sm:inline">MagentaPress Operations</span>
-              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 sm:inline" />
-              <h1 className="truncate font-display font-semibold text-slate-900 dark:text-slate-100">{pageTitle}</h1>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2.5">
-            <Link href="/" className="a-btn a-btn-outline">
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span>Storefront</span>
-            </Link>
-          </div>
+        <header className="workspace-bar">
+          <button className="a-icon-btn hidden lg:inline-flex" aria-label="Toggle sidebar" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}><PanelLeft size={20} /></button>
+          <button className="a-icon-btn lg:hidden" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Menu size={21} /></button>
+          <div className="press lg:hidden"><PressBrand /></div>
+          <h1 className="sr-only">{pageTitle}</h1>
+          <button className="workspace-search" aria-label="Search workspace" onClick={() => setSearchOpen(true)}>
+            <Search size={19} /><span>Search books, orders, customers&hellip;</span><kbd>Ctrl K</kbd>
+          </button>
+          <Link className="workspace-store" href="/" aria-label="View storefront"><Store size={18} /><span>View storefront</span><ArrowUpRight size={15} /></Link>
+          <button className="a-icon-btn" onClick={() => setDarkMode(!darkMode)} aria-label={darkMode ? "Use light theme" : "Use dark theme"}>
+            {darkMode ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">{children}</main>

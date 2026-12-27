@@ -1,172 +1,205 @@
-"use client";
+﻿"use client";
 
-import dynamic from "next/dynamic";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, BookOpen, ShoppingBag, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useStore } from "@/components/StoreProvider";
-import { formatMoney } from "@/lib/commerce";
 import { imageUrl } from "@/lib/image-url";
-import type { CmsSettings, ProductSummary } from "@/types";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ShoppingBag, BookOpen } from "lucide-react";
+import { useStore } from "./StoreProvider";
+import { BookCover, bookFormat, displayTitle } from "./ProductCard";
+import { formatProductPrice } from "@/lib/commerce";
+import { api } from "@/lib/api";
+import type { Product, ProductSummary } from "@/types";
 
-const LivingBookScene = dynamic(() => import("@/components/LivingBookScene"), { ssr: false });
-const GLOW_COLORS = ["#d8a99f", "#b8c9b7", "#e3bd91", "#c2b8d8", "#d8aaa1", "#b6cbd8", "#ddc892", "#cda9bc"];
-const ACCENT_COLORS = ["#83143c", "#355c4d", "#9a583b", "#514873", "#863c38", "#496273", "#7b6136", "#653c56"];
-const CYCLE_DELAY = 3600;
-const SWAP_DELAY = 1050;
+function excerpt(book: ProductSummary) {
+  const text = book.shortDescription?.trim() || book.author;
+  return text.length <= 145 ? text : text.slice(0, 144).replace(/\s+\S*$/, "") + "\u2026";
+}
 
-type Phase = 0 | 1 | 2 | 3;
+// Keep whole words together and reserve room for the page margins and folio.
+function descriptionPages(text: string) {
+  const pages: string[] = [];
+  let page = "";
+  for (const word of text.match(/\S{1,160}/gu) ?? []) {
+    if (page && page.length + word.length > 172) {
+      pages.push(page);
+      page = "";
+    }
+    page = page ? page + " " + word : word;
+  }
+  if (page) pages.push(page);
+  return pages;
+}
 
-export function LivingCollectionHero({ products, cms }: { products: ProductSummary[]; cms: CmsSettings }) {
-  const { addToCart } = useStore();
-  const [active, setActive] = useState(0);
-  const [phase, setPhase] = useState<Phase>(0);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const [slowConnection, setSlowConnection] = useState(false);
-  const [sceneState, setSceneState] = useState<"ready" | "unavailable">("ready");
-  const book = products[active];
-  const previous = products[(active - 1 + products.length) % products.length];
-  const next = products[(active + 1) % products.length];
-  const opened = phase === 2;
+type Preview = Pick<Product, "description" | "edition" | "publisher" | "binding">;
 
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => {
-      setReducedMotion(media.matches);
-      if (media.matches) setPhase(0);
-    };
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  useEffect(() => {
-    type ConnectionInfo = EventTarget & { saveData?: boolean; effectiveType?: string; downlink?: number; rtt?: number };
-    const connection = (navigator as Navigator & { connection?: ConnectionInfo }).connection;
-    const update = () => setSlowConnection(Boolean(connection && (
-      connection.saveData || connection.effectiveType === "slow-2g" || connection.effectiveType === "2g" ||
-      (connection.downlink !== undefined && connection.downlink < 1.2) || (connection.rtt !== undefined && connection.rtt > 500)
-    )));
-    update();
-    connection?.addEventListener("change", update);
-    return () => connection?.removeEventListener("change", update);
-  }, []);
-
-  useEffect(() => {
-    if (reducedMotion || slowConnection || products.length < 2) return;
-    const timer = window.setTimeout(() => {
-      if (phase === 3) {
-        setActive(index => (index + 1) % products.length);
-        setPhase(0);
-      } else setPhase(3);
-    }, phase === 3 ? SWAP_DELAY : CYCLE_DELAY);
-    return () => window.clearTimeout(timer);
-  }, [phase, products.length, reducedMotion, slowConnection]);
-
+export function LivingCollectionHero({ products }: { products: ProductSummary[] }) {
+  const { addToCart, cms } = useStore();
+  const [slide, setSlide] = useState(0);
+  const start = useRef<number | null>(null);
+  const [spread, setSpread] = useState(0);
+  const open = spread > 0;
+  const [previews, setPreviews] = useState<Record<string, Preview>>({});
+  const angle = useRef(0);
+  const turn = useRef<HTMLSpanElement>(null);
+  const rotate = (degrees: number) => {
+    angle.current = degrees;
+    if (!turn.current) return;
+    turn.current.toggleAttribute("data-rotated", degrees % 360 !== 0);
+    turn.current.style.transform = "perspective(1200px) rotateY(" + degrees + "deg)";
+  };
+  const drag = useRef<{ id: number; x: number; angle: number; width: number } | null>(null);
+  const rotated = useRef(false);
   const select = (index: number) => {
-    if (index === active) setPhase(value => value === 2 ? 1 : 2);
-    else { setActive(index); setPhase(1); }
+    drag.current = null;
+    rotate(0);
+    setSpread(0);
+    setSlide(index);
   };
-  const step = (direction: number) => {
-    setActive(index => (index + direction + products.length) % products.length);
-    setPhase(1);
-  };
-  const toggleOpen = () => {
-    setPhase(value => value === 2 ? 1 : 2);
-  };
-  const sceneStyle = useMemo(() => ({
-    "--living-glow": GLOW_COLORS[active % GLOW_COLORS.length],
-    "--living-accent": ACCENT_COLORS[active % ACCENT_COLORS.length]
-  }) as React.CSSProperties, [active]);
-  const titleParts = cms.heroTitle.split(/ (?=every language\.?)/i);
+  const count = products.length;
+  const active = count ? slide % count : 0;
+  const book = products[active];
+  const slug = book?.slug;
+  const preview = previews[slug];
+  useEffect(() => {
+    if (!slug || preview) return;
+    let active = true;
+    api.get<Product>("books/" + encodeURIComponent(slug)).then(result => {
+      if (!active || !result?.id) return;
+      const { description, edition, publisher, binding } = result;
+      setPreviews(current => ({ ...current, [slug]: { description, edition, publisher, binding } }));
+    }).catch(() => { /* The catalogue summary is available offline. */ });
+    return () => { active = false; };
+  }, [slug, preview]);
 
+  const description = preview?.description?.trim() || book?.shortDescription?.trim() || "";
+  const pages = useMemo(() => descriptionPages(description), [description]);
   if (!book) return null;
+  const edition = preview?.edition?.trim() || book.edition?.trim();
+  const format = preview?.binding?.trim() || bookFormat(book);
+  const titlePage = <span className="hero-page hero-title">
+    <b>{displayTitle(book)}</b>
+    <i>{book.author}</i>
+    <small>{edition ? (/edition/i.test(edition) ? edition : "Edition " + edition) : book.language + " " + format}</small>
+  </span>;
+  const lastSpread = 1 + Math.ceil(pages.length / 2);
+  const action = !open ? "Open" : spread >= lastSpread ? "Close" : "Turn page";
+  const move = (step: number) => select((active + step + count) % count);
 
-  return <section className={`living-hero phase-${phase} is-playing`} style={sceneStyle} aria-label="MagentaPress featured books">
-    <div className="living-grain" aria-hidden="true" />
-    <div className="shell living-main">
-      <div className="living-copy">
-        <div className="living-intro">
-          <p className="living-kicker"><span aria-hidden="true" />Words for the life within</p>
-          <h1 className="editorial-title living-title">{titleParts[0]}{titleParts.length > 1 && <><br /><em>{titleParts[1]}</em></>}</h1>
-          <p className="living-intro-copy">Books that invite us to look beyond the familiar, and discover a deeper way of seeing.</p>
-        </div>
-
-        <div className="living-details" aria-live="polite">
-          <div key={book.id} className="living-detail-enter">
-            <p className="living-kicker">Featured title / {String(active + 1).padStart(2, "0")}</p>
-            <h2 className="editorial-title living-book-title">{book.title}</h2>
-            <p className="living-author">{book.author}<span aria-hidden="true"> — </span>{book.language}</p>
-            <p className="living-price">{formatMoney(book.priceMinor, book.currency)}</p>
-            <div className="living-actions">
-              <button type="button" className="button living-open-button" onClick={toggleOpen} aria-pressed={opened}>
-                {opened ? <X size={16} /> : <BookOpen size={16} />}{opened ? "Close the book" : "About Book"}
-              </button>
-              <button type="button" className="button living-cart-button" onClick={() => addToCart(book)} disabled={book.availability !== "available"}>
-                <ShoppingBag size={15} />{book.availability === "available" ? "Add to cart" : "Unavailable"}
-              </button>
-            </div>
-            <p className="sr-only">{book.shortDescription}</p>
-          </div>
-        </div>
+  return <section className="hero" aria-label="Featured books">
+    <div className="land" />
+    <div className="wrap scene">
+      <div className="intro">
+        <p className="eyebrow">Words for the life within</p>
+        <h1>{cms.heroTitle && !/^(Wisdom, in every language\.?|Books across 15 languages)$/i.test(cms.heroTitle) ? cms.heroTitle : <>Books across<br /><em>15 languages</em></>}</h1>
+        <p>Books that invite us to look beyond the familiar and discover a deeper way of seeing.</p>
       </div>
-
-      <div className="living-gallery">
-        <div className="living-gallery-top"><span>The living collection</span><span>{String(active + 1).padStart(2, "0")} / {String(products.length).padStart(2, "0")}</span></div>
-        <div
-          className="living-stage"
-          tabIndex={0}
-          role="group"
-          aria-label="Interactive book gallery. Use left and right arrow keys to change books."
-          onKeyDown={event => {
-            if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
-            if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
-            if (event.key === "Escape" && opened) { event.preventDefault(); setPhase(1); }
-          }}
-        >
-          <div className="living-stage-number" aria-hidden="true">{String(active + 1).padStart(2, "0")}</div>
-          <div className="living-floor-shadow" aria-hidden="true" />
-          {sceneState === "unavailable" && <div className="living-fallback" aria-hidden="true">
-            {products.length > 1 && <div className="living-fallback-book living-fallback-left"><Image src={imageUrl(previous.image)} alt="" fill sizes="180px" loading="lazy" unoptimized={previous.image.startsWith("/uploads/")} /></div>}
-            <div className="living-fallback-book living-fallback-active"><Image src={imageUrl(book.image)} alt="" fill priority={active === 0} unoptimized={book.image.startsWith("/uploads/")} sizes="(max-width: 768px) 48vw, 280px" /></div>
-            {products.length > 1 && <div className="living-fallback-book living-fallback-right"><Image src={imageUrl(next.image)} alt="" fill sizes="180px" loading="lazy" unoptimized={next.image.startsWith("/uploads/")} /></div>}
-          </div>}
-          {sceneState !== "unavailable" && <LivingBookScene
-            products={products}
-            active={active}
-            slowConnection={slowConnection}
-            phase={phase}
-            opened={opened}
-            playing={!reducedMotion}
-            reducedMotion={reducedMotion}
-            onSelect={select}
-            onReady={() => setSceneState("ready")}
-            onUnavailable={() => setSceneState("unavailable")}
-          />}
+      <div id="stage" role="group" aria-label="Featured books, use left and right arrows to switch books or hold Shift to rotate" aria-roledescription="carousel" tabIndex={0}
+        onKeyDown={event => {
+          if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+            event.preventDefault();
+            rotate(angle.current + (event.key === "ArrowLeft" ? -30 : 30));
+            return;
+          }
+          if (event.key === "Escape") select(active);
+          if (event.key === "ArrowRight") move(1);
+          if (event.key === "ArrowLeft") move(-1);
+        }}>
+        <div className={open ? "display spread-open" : "display"} onPointerDown={event => { start.current = event.clientX; }}
+          onPointerCancel={() => { start.current = null; }}
+          onClickCapture={event => {
+            const distance = start.current === null ? 0 : event.clientX - start.current;
+            start.current = null;
+            if (event.detail && Math.abs(distance) > 36) {
+              event.preventDefault();
+              event.stopPropagation();
+              move(distance < 0 ? 1 : -1);
+            }
+          }}>
+          {products.map((item, i) => {
+            const position = (i + count - active) % count;
+            return <button key={item.id} className={"volume pos" + position}
+              aria-label={(position ? "Feature " : action + " ") + item.title}
+              aria-expanded={position ? undefined : open}
+              title={position ? item.title : action + " or drag to rotate"}
+              data-spread={position ? undefined : spread}
+              onPointerDown={event => {
+                if (position || !event.isPrimary || event.button !== 0) return;
+                event.stopPropagation();
+                start.current = null;
+                rotated.current = false;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                drag.current = { id: event.pointerId, x: event.clientX, angle: angle.current, width: event.currentTarget.offsetWidth };
+              }}
+              onPointerMove={event => {
+                const from = drag.current;
+                if (!from || from.id !== event.pointerId || position) return;
+                const dx = event.clientX - from.x;
+                if (!rotated.current && Math.abs(dx) < 5) return;
+                rotated.current = true;
+                rotate(from.angle + dx * 360 / from.width);
+              }}
+              onLostPointerCapture={() => { drag.current = null; }}
+              onClick={event => {
+                if (position) return select(i);
+                if (event.detail && rotated.current) return;
+                rotate(0);
+                setSpread(spread >= lastSpread ? 0 : spread + 1);
+              }}>
+              {position ? <BookCover product={item} priority /> :
+                <span className="hero-turn" ref={turn} aria-hidden="true">
+                  <span className="hero-block">
+                    <span className="hero-back">
+                      {item.backImage ? <Image src={imageUrl(item.backImage)} fill sizes="280px" alt="" draggable={false} /> :
+                        <><b>{displayTitle(item)}</b><small>{excerpt(item)}</small></>}
+                    </span>
+                    <span className="hero-edge" /><span className="hero-spine">{displayTitle(item)}</span>
+                    {Array.from({ length: lastSpread }, (_, index) => {
+                      // The front of each leaf is the right page. Its reverse becomes the next left page.
+                      const pageNumber = index * 2 - 1;
+                      const flipped = spread > index;
+                      const tilt = index === 0 ? -179 : -176;
+                      const depth = (lastSpread - index) * .65;
+                      return <span key={index} className="hero-leaf"
+                        style={{ transform: `rotateY(${flipped ? tilt : 0}deg) translateZ(${depth}px)` }}>
+                        {index === 0 ? <BookCover product={item} priority /> : index === 1 ? titlePage :
+                          <span className="hero-page hero-copy"><small>{pages[pageNumber - 2]}</small><i>{pageNumber - 1}</i></span>}
+                        {index === 0 ?
+                          <span className="hero-page hero-inside">
+                            <i>{preview?.publisher || "Magenta Press"}</i>
+                            {edition && <small>{item.language} &middot; {format}</small>}
+                          </span> :
+                          <span className="hero-page hero-inside hero-copy"><small>{pages[pageNumber - 1]}</small><i>{pageNumber}</i></span>}
+                      </span>;
+                    })}
+                    {lastSpread === 1 ? titlePage :
+                      <span className="hero-page hero-copy">
+                        {pages.length % 2 === 0 && <><small>{pages[pages.length - 1]}</small><i>{pages.length}</i></>}
+                      </span>}
+                  </span>
+                </span>}
+            </button>;
+          })}
         </div>
-        <div className="living-gallery-bottom">
-          <p>{opened ? "Explore the story · drag to rotate" : "A collection to discover · drag to explore"}</p>
-          <div className="living-controls">
-            <button type="button" onClick={() => step(-1)} aria-label="Previous book"><ArrowLeft size={18} /></button>
-            <button type="button" onClick={() => step(1)} aria-label="Next book"><ArrowRight size={18} /></button>
-          </div>
+        <span className="sr-only" aria-live="polite">{spread === 1 ? [book.title, book.author, edition, book.language, format].filter(Boolean).join(", ") : open ? pages.slice((spread - 2) * 2, (spread - 1) * 2).join(" ") : ""}</span>
+        {count > 1 && <div className="slider">
+          <button className="ibtn circle" aria-label="Previous book" onClick={() => move(-1)}><ArrowLeft size={19} /></button>
+          <span id="num">{String(active + 1).padStart(2, "0")}</span>
+          <div className="track">{products.map((item, i) => <button key={item.id} aria-label={"Select " + item.title} aria-pressed={i === active} onClick={() => select(i)} />)}</div>
+          {String(count).padStart(2, "0")}
+          <button className="ibtn circle" aria-label="Next book" onClick={() => move(1)}><ArrowRight size={19} /></button>
+        </div>}
+      </div>
+      <div id="selection" aria-live="polite" aria-atomic="true">
+        <div className="featuretext" key={book.id}>
+          <h2><Link href={"/" + book.slug}>{displayTitle(book)}</Link></h2>
+          <div className="meta">{book.author}<span>•</span>{book.language}<span>•</span>{bookFormat(book)}<b>{formatProductPrice(book)}</b></div>
+        </div>
+        <div className="actions">
+          <button className="btn primary" disabled={book.availability !== "available"} onClick={() => addToCart(book)}><ShoppingBag size={18} />Add to bag</button>
+          <Link className="btn" href={"/" + book.slug}><BookOpen size={18} /> About book</Link>
         </div>
       </div>
     </div>
-
-    <div className="shell living-rail" aria-label="Select a featured book">
-      {products.map((product, index) => <button
-        type="button"
-        key={product.id}
-        className={index === active ? "is-current" : ""}
-        aria-pressed={index === active}
-        aria-label={`${index === active ? "Open or close" : "Select"} ${product.title}`}
-        onClick={() => select(index)}
-      >
-        <span className="living-rail-image"><Image src={imageUrl(product.image)} alt="" fill sizes="45px" /></span>
-        <span className="living-rail-copy"><small>{String(index + 1).padStart(2, "0")}</small><strong>{product.title}</strong></span>
-      </button>)}
-    </div>
-    <div className="shell living-footer"><span>Thoughtfully published. Carefully produced.</span><span>A world of wisdom, one book at a time.</span></div>
   </section>;
 }

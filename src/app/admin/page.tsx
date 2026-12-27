@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Image from "next/image";
+import { coverUrl } from "@/lib/image-url";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Download, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Download, Wallet, ShoppingBag, BookOpen, Users, TrendingDown, TrendingUp } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { useAdminOrders } from "@/hooks/useAdminOrders";
-import { CategoryDonutChart, RevenueOrdersBarChart, VisitorsAreaChart, type TrendPoint } from "@/components/AdminCharts";
+import { CategoryDonutChart, SalesChart, VisitorsAreaChart, type TrendPoint } from "@/components/AdminCharts";
 import { formatMoney } from "@/lib/commerce";
 import type { AdminDashboardStats, Order } from "@/types";
 import { api } from "@/lib/api";
@@ -25,9 +27,9 @@ const CATEGORY_COLORS = ["#9D174D", "#1D4ED8", "#0F766E", "#B45309", "#6D28D9", 
 type DailyVisits = { date: string; visits: number; uniqueVisitors: number };
 type VisitorSummary = { totalVisits: number; uniqueVisitors: number; uniqueVisitorsToday: number };
 
-function buildSeries(orders: Order[], timeframe: TimeframeKey, daily: DailyVisits[]): TrendPoint[] {
+function buildSeries(orders: Order[], timeframe: TimeframeKey, daily: DailyVisits[], offset = 0): TrendPoint[] {
   const tf = TIMEFRAMES.find(item => item.key === timeframe) || TIMEFRAMES[2];
-  const now = Date.now();
+  const now = Date.now() - offset * tf.days * 86400000;
   const start = now - tf.days * 86400000;
   const bucketMs = (now - start) / tf.buckets;
   const buckets: TrendPoint[] = Array.from({ length: tf.buckets }, (_, i) => {
@@ -91,6 +93,7 @@ export default function AdminDashboard() {
   const tf = TIMEFRAMES.find(item => item.key === timeframe) || TIMEFRAMES[2];
   const series = useMemo(() => buildSeries(orders, timeframe, dailyVisits), [orders, timeframe, dailyVisits]);
 
+  const previous = useMemo(() => buildSeries(orders, timeframe, [], 1), [orders, timeframe]);
   const now = Date.now();
   const periodMs = tf.days * 86400000;
   const periodOrders = useMemo(() => orders.filter(order => { const time = new Date(order.createdAt).getTime(); return time >= now - periodMs && time <= now; }), [orders, periodMs, now]);
@@ -143,6 +146,18 @@ export default function AdminDashboard() {
   const openEnquiries = dashboardStats?.openEnquiries ?? enquiries.filter(item => item.status === "new").length;
   const outOfStock = products.filter(product => product.trackInventory && (product.stock ?? 0) <= 0).length;
 
+  const sales = new Map<string, { title: string; image: string; units: number; language: string }>();
+  for (const order of paid) {
+    for (const item of order.items) {
+      const entry = sales.get(item.bookId) ?? {
+        title: item.title, image: coverUrl({ ...item, id: item.bookId }), units: 0, language: item.language
+      };
+      entry.units += item.quantity;
+      sales.set(item.bookId, entry);
+    }
+  }
+  const bestsellers = [...sales].sort(([,a], [,b]) => b.units - a.units).slice(0,5);
+
   const handleExport = () => {
     const rows = [["Period", "Revenue (INR)", "Orders"], ...series.map(point => [point.label, (point.revenueMinor / 100).toFixed(0), String(point.orders)])];
     const csv = rows.map(row => row.map(cell => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
@@ -157,53 +172,43 @@ export default function AdminDashboard() {
   const totalVisitors = visitorSummary?.uniqueVisitors ?? 0;
   const totalPageViews = visitorSummary?.totalVisits ?? 0;
 
-  const kpis: { label: string; value: ReactNode; delta?: string | null; corner?: string; sub: ReactNode }[] = [
+  const kpis: { label: string; value: ReactNode; delta?: string | null; icon: typeof Wallet; sub: ReactNode }[] = [
     {
-      label: "Verified paid revenue",
+      label: "Total revenue", icon: Wallet,
       value: loading ? <BookLoader size="sm" label="Loading revenue" /> : formatMoney(revenue),
       delta: revenueDelta,
       sub: `Avg. order value ${formatMoney(avgOrderValue)}`,
     },
     {
-      label: `Orders · ${tf.label.toLowerCase()}`,
+      label: "Orders", icon: ShoppingBag,
       value: loading ? <BookLoader size="sm" label="Loading orders" /> : String(periodOrders.length),
       delta: ordersDelta,
       sub: <Link href="/admin/orders" className="font-medium text-rose-800 hover:underline dark:text-rose-400">{awaitingFulfilment} awaiting fulfilment</Link>,
     },
     {
-      label: "Storefront visitors",
-      value: visitorsLoading ? <BookLoader size="sm" label="Loading visitor count" /> : totalVisitors.toLocaleString("en-IN"),
-      sub: visitorsLoading ? <span className="inline-flex items-center gap-2"><BookLoader size="sm" label="Loading page views" />Loading visitor activity…</span> : `${totalPageViews.toLocaleString("en-IN")} page views · ${visitorSummary?.uniqueVisitorsToday.toLocaleString("en-IN") ?? "—"} unique today`,
+      label: "Books sold", icon: BookOpen,
+      value: loading ? <BookLoader size="sm" label="Loading sales" /> : [...sales.values()].reduce((count,b) => count + b.units,0),
+      sub: sales.size + (sales.size === 1 ? " distinct title" : " distinct titles"),
     },
     {
-      label: "Verified product records",
-      value: String(dashboardStats?.totalProducts ?? products.length),
-      corner: `${dashboardStats?.publishedProducts ?? products.length} published · ${categories.length} cat.`,
-      sub: <Link href="/admin/inventory" className="font-medium text-amber-700 hover:underline dark:text-amber-400">{outOfStock} tracked out of stock</Link>,
+      label: "Visitors", icon: Users,
+      value: visitorsLoading ? <BookLoader size="sm" label="Loading visitor count" /> : totalVisitors.toLocaleString("en-IN"),
+      sub: visitorsLoading ? <span className="inline-flex items-center gap-2"><BookLoader size="sm" label="Loading page views" />Loading visitor activity…</span> : `${totalPageViews.toLocaleString("en-IN")} page views · ${visitorSummary?.uniqueVisitorsToday.toLocaleString("en-IN") ?? "—"} unique today`,
     },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="overview">
       {/* Workspace header & timeframe toolbar */}
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="a-eyebrow">Store overview</p>
-          <h2 className="a-title mt-1 text-2xl">Today’s workspace & revenue intelligence</h2>
+          <h2 className="a-title mt-1 text-2xl">Store overview</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-md border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-            {TIMEFRAMES.map(item => (
-              <button
-                key={item.key}
-                onClick={() => setTimeframe(item.key)}
-                className={`shrink-0 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors ${timeframe === item.key ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"}`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <button onClick={handleExport} className="a-btn a-btn-outline">
+          <select className="overview-range" aria-label="Date range" value={timeframe} onChange={event => setTimeframe(event.target.value as TimeframeKey)}>
+            {TIMEFRAMES.map(item => <option key={item.key} value={item.key}>{item.key === "today" ? item.label : "Last " + item.label.toLowerCase()}</option>)}
+          </select>
+          <button onClick={handleExport} className="a-btn a-btn-rose">
             <Download className="h-3.5 w-3.5" />
             <span>Export CSV</span>
           </button>
@@ -211,20 +216,20 @@ export default function AdminDashboard() {
       </div>
 
       {/* KPI strip */}
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map(kpi => (
-          <div key={kpi.label} className="bg-white p-5 dark:bg-slate-900">
+      <section className="overview-stats">
+        {kpis.map((kpi,index) => (
+          <div key={kpi.label} className="a-card p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{kpi.label}</span>
+              <span className="metric-title"><kpi.icon size={17} />{kpi.label}</span>
               {kpi.delta && (
                 <span className={`inline-flex items-center gap-0.5 font-mono text-xs font-medium ${kpi.delta.startsWith("+") ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
                   {kpi.delta.startsWith("+") ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                   {kpi.delta}
                 </span>
               )}
-              {kpi.corner && <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{kpi.corner}</span>}
             </div>
-            <div className="mt-2 font-display font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{kpi.value}</div>
+            <div className="stat-value">{kpi.value}</div>
+            {index !== 2 && <Sparkline values={series.map(point => index === 0 ? point.revenueMinor : index === 1 ? point.orders : point.visitors)} />}
             <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{kpi.sub}</div>
           </div>
         ))}
@@ -235,8 +240,8 @@ export default function AdminDashboard() {
         <div className="a-card flex flex-col p-5 lg:col-span-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Revenue & Order Volume</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Verified performance across {tf.label.toLowerCase()}</p>
+              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Sales performance</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{timeframe === "today" ? "Today" : "Last " + tf.label.toLowerCase()}</p>
             </div>
             <div className="inline-flex items-center rounded-md bg-slate-100 p-0.5 dark:bg-slate-800">
               {([{ id: "revenue", label: "Revenue (₹)" }, { id: "orders", label: "Orders" }, { id: "visitors", label: "Visitors" }] as const).map(tab => (
@@ -251,44 +256,88 @@ export default function AdminDashboard() {
             </div>
           </div>
           <div className="flex flex-1 items-center">
-            <RevenueOrdersBarChart data={series} metric={barMetric} />
+            <SalesChart data={series} previous={previous} metric={barMetric} />
           </div>
         </div>
 
-        <div className="a-card flex flex-col p-5 lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="a-card top-books lg:col-span-5">
+          <div className="flex items-center justify-between gap-3"><h3>Top-selling books</h3><Link href="/admin/products">View all <ArrowRight size={14} /></Link></div>
+          {bestsellers.map(([id, book]) => <div key={id} className="book-sale">
+            <Image src={book.image} width={35} height={52} alt="" />
+            <div><strong>{book.title}</strong><small>{book.language}</small></div>
+            <b>{book.units} sold</b>
+          </div>)}
+          {!bestsellers.length && <p className="py-12 text-center text-slate-500">{loading ? "Loading sales..." : "No paid orders in this period."}</p>}
+        </div>
+      </section>
+      {/* Bottom row: recent orders + catalogue & enquiries */}
+      <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="a-card overflow-hidden lg:col-span-8">
+          <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
             <div>
-              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Sales by Category</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{salesAreRevenue ? "Verified revenue distribution" : "Catalogue distribution until first sale"}</p>
+              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Recent orders</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Latest orders</p>
             </div>
-            <div className="inline-flex items-center rounded-md bg-slate-100 p-0.5 dark:bg-slate-800">
-              {(["donut", "pie"] as const).map(style => (
-                <button
-                  key={style}
-                  onClick={() => setChartStyle(style)}
-                  className={`rounded px-2 py-1 text-xs font-medium capitalize transition-colors ${chartStyle === style ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100" : "text-slate-600 dark:text-slate-400"}`}
-                >
-                  {style}
-                </button>
-              ))}
+            <Link href="/admin/orders" className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-slate-700 hover:text-rose-800 dark:text-slate-200 dark:hover:text-rose-400">
+              <span>View all</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="admin-table">
+              <thead>
+                <tr><th className="px-4">Order</th><th>Customer</th><th>Payment</th><th>Fulfilment</th><th className="px-4 text-right">Total</th></tr>
+              </thead>
+              <tbody>
+                {orders.slice(0, 6).map(order => (
+                  <tr key={order.id}>
+                    <td className="px-4">
+                      <div className="font-mono font-medium text-slate-900 dark:text-slate-100">{order.id}</div>
+                      <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{new Date(order.createdAt).toLocaleDateString("en-IN")}</div>
+                    </td>
+                    <td>
+                      <div className="max-w-44 truncate font-medium text-slate-900 dark:text-slate-100">{order.email}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{order.address.city} · {order.items.reduce((sum, item) => sum + item.quantity, 0)} items</div>
+                    </td>
+                    <td className="capitalize">{order.paymentStatus}</td>
+                    <td className="capitalize">{order.status.replaceAll("_", " ")}</td>
+                    <td className="px-4 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(order.totalMinor)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!orders.length && <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">No orders recorded yet.</p>}
+          </div>
+        </div>
+
+        <div className="a-card lg:col-span-4">
+          <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Needs attention</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Storefront health at a glance</p>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <Link href="/admin/inventory" className="flex items-center justify-between px-5 py-3.5 text-xs">
+              <span>Out of stock</span><strong>{outOfStock}</strong>
+            </Link>
+            <Link href="/admin/categories" className="flex items-center justify-between px-5 py-3.5 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+              <span className="font-medium text-slate-700 dark:text-slate-300">Active categories</span>
+              <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{categories.length}</strong>
+            </Link>
+            <Link href="/admin/products" className="flex items-center justify-between px-5 py-3.5 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+              <span className="font-medium text-slate-700 dark:text-slate-300">Unavailable products</span>
+              <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{products.filter(product => product.availability !== "available").length}</strong>
+            </Link>
+            <div className="flex items-center justify-between px-5 py-3.5 text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">Open enquiries</span>
+              <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{openEnquiries}</strong>
             </div>
           </div>
-          <div className="flex flex-1 items-center">
-            {categorySlices.length ? (
-              <CategoryDonutChart
-                slices={categorySlices}
-                centerLabel="Catalog Total"
-                centerValue={salesAreRevenue ? formatMoney(categoryTotal) : String(categoryTotal)}
-                formatValue={salesAreRevenue ? formatMoney : value => String(value)}
-                mode={chartStyle}
-              />
-            ) : (
-              <p className="w-full py-10 text-center text-xs text-slate-500 dark:text-slate-400">No category data available yet.</p>
-            )}
+          <div className="px-5 pb-5 pt-4">
+            <div className="a-note">Revenue includes only orders with a server-confirmed payment status.</div>
           </div>
         </div>
       </section>
-
       {/* Secondary row: order intake curve + fulfilment pipeline */}
       <section className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         <div className="a-card p-5 lg:col-span-7">
@@ -348,71 +397,50 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      {/* Bottom row: recent orders + catalogue & enquiries */}
-      <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="a-card overflow-hidden lg:col-span-8">
-          <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+      <section className="grid gap-5">
+        <div className="a-card flex flex-col p-5 ">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Recent Orders</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Latest entries in the current authorized view</p>
+              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Sales by Category</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{salesAreRevenue ? "Verified revenue distribution" : "Catalogue distribution until first sale"}</p>
             </div>
-            <Link href="/admin/orders" className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-slate-700 hover:text-rose-800 dark:text-slate-200 dark:hover:text-rose-400">
-              <span>Manage</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="admin-table">
-              <thead>
-                <tr><th className="px-4">Order</th><th>Customer</th><th>Payment</th><th>Fulfilment</th><th className="px-4 text-right">Total</th></tr>
-              </thead>
-              <tbody>
-                {orders.slice(0, 6).map(order => (
-                  <tr key={order.id}>
-                    <td className="px-4">
-                      <div className="font-mono font-medium text-slate-900 dark:text-slate-100">{order.id}</div>
-                      <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{new Date(order.createdAt).toLocaleDateString("en-IN")}</div>
-                    </td>
-                    <td>
-                      <div className="max-w-44 truncate font-medium text-slate-900 dark:text-slate-100">{order.email}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{order.address.city} · {order.items.reduce((sum, item) => sum + item.quantity, 0)} items</div>
-                    </td>
-                    <td className="capitalize">{order.paymentStatus}</td>
-                    <td className="capitalize">{order.status.replaceAll("_", " ")}</td>
-                    <td className="px-4 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(order.totalMinor)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!orders.length && <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">No orders recorded yet.</p>}
-          </div>
-        </div>
-
-        <div className="a-card lg:col-span-4">
-          <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">Catalogue & Enquiries</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Storefront health at a glance</p>
-          </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            <Link href="/admin/categories" className="flex items-center justify-between px-5 py-3.5 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
-              <span className="font-medium text-slate-700 dark:text-slate-300">Active categories</span>
-              <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{categories.length}</strong>
-            </Link>
-            <Link href="/admin/products" className="flex items-center justify-between px-5 py-3.5 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
-              <span className="font-medium text-slate-700 dark:text-slate-300">Unavailable products</span>
-              <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{products.filter(product => product.availability !== "available").length}</strong>
-            </Link>
-            <div className="flex items-center justify-between px-5 py-3.5 text-xs">
-              <span className="font-medium text-slate-700 dark:text-slate-300">Open enquiries</span>
-              <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{openEnquiries}</strong>
+            <div className="inline-flex items-center rounded-md bg-slate-100 p-0.5 dark:bg-slate-800">
+              {(["donut", "pie"] as const).map(style => (
+                <button
+                  key={style}
+                  onClick={() => setChartStyle(style)}
+                  className={`rounded px-2 py-1 text-xs font-medium capitalize transition-colors ${chartStyle === style ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100" : "text-slate-600 dark:text-slate-400"}`}
+                >
+                  {style}
+                </button>
+              ))}
             </div>
           </div>
-          <div className="px-5 pb-5 pt-4">
-            <div className="a-note">Revenue includes only orders with a server-confirmed payment status.</div>
+          <div className="flex flex-1 items-center">
+            {categorySlices.length ? (
+              <CategoryDonutChart
+                slices={categorySlices}
+                centerLabel="Catalog Total"
+                centerValue={salesAreRevenue ? formatMoney(categoryTotal) : String(categoryTotal)}
+                formatValue={salesAreRevenue ? formatMoney : value => String(value)}
+                mode={chartStyle}
+              />
+            ) : (
+              <p className="w-full py-10 text-center text-xs text-slate-500 dark:text-slate-400">No category data available yet.</p>
+            )}
           </div>
         </div>
       </section>
     </div>
   );
+}
+
+function Sparkline({ values }: { values: number[] }) {
+  const peak = Math.max(...values);
+  if (!peak) return null;
+  const points = values.map((value,i) => [i * 100 / (values.length - 1), 37 - value * 33 / peak].join(",")).join(" ");
+  return <svg className="stat-spark" viewBox="0 0 100 40" aria-hidden="true">
+    <polygon points={"0,40 " + points + " 100,40"} fill="currentColor" opacity=".09" />
+    <polyline points={points} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" fill="none" />
+  </svg>;
 }

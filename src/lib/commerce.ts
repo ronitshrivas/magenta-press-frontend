@@ -3,7 +3,7 @@ import type { CartLine, OrderStatus, Product, ProductSummary, ShippingSettings }
 export const formatMoney = (minor: number, currency = "INR") => {
   const code = (currency || "INR").toUpperCase();
   const locale = code === "USD" ? "en-US" : "en-IN";
-  const hasCents = code === "USD" && minor % 100 !== 0;
+  const hasCents = minor % 100 !== 0;
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",
@@ -15,11 +15,34 @@ export const formatMoney = (minor: number, currency = "INR") => {
   }
 };
 
+export function usdMinor(product: ProductSummary) {
+  const cents = product.priceMinorUsd ?? (product.priceUsd == null ? null : Math.round(product.priceUsd * 100));
+  return cents != null && Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
+}
+
+// Always start with the original catalogue record so switching back restores INR and MRP.
+export function storefrontPrice<T extends ProductSummary>(product: T, currency: "USD" | "INR"): T {
+  if (currency === "INR") return product;
+  const cents = usdMinor(product);
+  if (cents == null) return { ...product, price: 0, priceMinor: 0, currency, currencySymbol: "$", mrp: null, availability: "unavailable" };
+  return { ...product, price: cents / 100, priceMinor: cents, currency, currencySymbol: "$", mrp: null };
+}
+
+export function hasPrice(product: ProductSummary) {
+  return product.currency !== "USD" || usdMinor(product) != null;
+}
+
+export function formatProductPrice(product: ProductSummary) {
+  if (!hasPrice(product)) return "USD unavailable";
+  return formatMoney(product.priceMinor, product.currency);
+}
+
 export function toSummary(product: Product): ProductSummary {
   return {
     id: product.id, slug: product.slug, title: product.title, author: product.author,
-    shortDescription: product.shortDescription, language: product.language, image: product.image, backImage: product.backImage, price: product.price,
-    priceMinor: product.priceMinor, currency: product.currency, availability: product.availability,
+    shortDescription: product.shortDescription, edition: product.edition, language: product.language, image: product.image, backImage: product.backImage, price: product.price,
+    priceMinor: product.priceMinor, priceUsd: product.priceUsd, priceMinorUsd: product.priceMinorUsd, currency: product.currency, currencySymbol: product.currencySymbol, mrp: product.mrp,
+    availability: product.availability,
     stock: product.stock ?? null, trackInventory: product.trackInventory, category: product.category,
     series: product.series, featured: product.featured, type: product.type, status: product.status
   };
@@ -47,9 +70,10 @@ export function filterProducts(products: ProductSummary[], filters: CatalogueFil
   const filtered = searchProducts(products, filters.query || "").filter(product =>
     (!filters.language || product.language === filters.language) &&
     (!filters.availability || product.availability === filters.availability) &&
-    (!filters.maxPriceMinor || product.priceMinor <= filters.maxPriceMinor)
+    (!filters.maxPriceMinor || (hasPrice(product) && product.priceMinor <= filters.maxPriceMinor))
   );
   return [...filtered].sort((a, b) => {
+    if (filters.sort?.startsWith("price-") && hasPrice(a) !== hasPrice(b)) return hasPrice(a) ? -1 : 1;
     if (filters.sort === "price-asc") return a.priceMinor - b.priceMinor;
     if (filters.sort === "price-desc") return b.priceMinor - a.priceMinor;
     if (filters.sort === "newest") return Number(b.id) - Number(a.id);

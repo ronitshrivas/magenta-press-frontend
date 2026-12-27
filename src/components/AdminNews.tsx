@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AdminEditor } from "@/components/AdminEditor";
 import Image from "next/image";
-import { FilePlus2, Pencil, Save, Trash2, UploadCloud, X } from "lucide-react";
+import { FilePlus2, Pencil, Trash2, UploadCloud } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
@@ -18,6 +19,7 @@ export function AdminNews() {
   const [tagsInput, setTagsInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [uploadError,setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
@@ -29,7 +31,8 @@ export function AdminNews() {
   }, [notify]);
   useEffect(() => { void load(); }, [load]);
   const edit = async (post?: NewsPostSummary) => {
-    if (!post) { setTagsInput(""); setDraft(blankPost()); return; }
+    setUploadError("");
+    if (!post) { setUploadError(""); setTagsInput(""); setDraft(blankPost()); return; }
     try {
       const value = await api.get<NewsPost>(`admin/news/${encodeURIComponent(post.id)}`);
       setTagsInput(value.tags.join(", "));
@@ -38,7 +41,7 @@ export function AdminNews() {
     catch (error) { notify(error instanceof Error ? error.message : "Story could not be loaded", "error"); }
   };
   const save = async () => {
-    if (!draft || !draft.title.trim() || !draft.body.trim()) return;
+    if (!draft || !draft.title.trim() || !draft.body.trim()) throw new Error("Enter a headline and story.");
     setBusy(true);
     try {
       const tags = [...new Set(tagsInput.split(",").map(tag => tag.trim()).filter(Boolean))];
@@ -48,7 +51,7 @@ export function AdminNews() {
       notify(draft.status === "published" ? "Story published" : "Draft saved");
       setDraft(null);
       await load();
-    } catch (error) { notify(error instanceof Error ? error.message : "Story could not be saved", "error"); }
+    }
     finally { setBusy(false); }
   };
   const remove = async (post: NewsPostSummary) => {
@@ -58,13 +61,14 @@ export function AdminNews() {
   };
   const upload = async (file?: File) => {
     if (!file || !draft) return;
-    if (file.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) { notify("Choose a JPEG, PNG, WebP, or GIF image smaller than 5 MB.", "error"); return; }
+    setUploadError("");
+    if (file.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) { setUploadError("Choose a JPEG, PNG, WebP, or GIF image smaller than 5 MB."); return; }
     setUploading(true);
     try {
       const result = await api.upload<{ url: string }>("admin/uploads", file);
       setDraft(current => current ? { ...current, coverImage: result.url } : current);
       notify("Story cover uploaded");
-    } catch (error) { notify(error instanceof Error ? error.message : "Cover upload failed", "error"); }
+    } catch (error) { setUploadError(error instanceof Error ? error.message : "Cover upload failed"); }
     finally { setUploading(false); }
   };
   const canUpload = capabilities.includes("products");
@@ -79,18 +83,15 @@ export function AdminNews() {
         <div className="flex gap-2"><button className="a-btn a-btn-outline" onClick={() => void edit(post)}><Pencil size={14} />Edit</button><button className="a-icon-btn" aria-label={`Delete ${post.title}`} onClick={() => void remove(post)}><Trash2 size={15} /></button></div>
       </article>)}
     </section>
-    {draft && <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/50 p-3 sm:p-6" role="presentation" onClick={event => { if (event.target === event.currentTarget && !busy && !uploading) setDraft(null); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="news-editor-title" className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-        <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800"><h3 id="news-editor-title" className="font-display text-base font-semibold">{draft.id ? "Edit story" : "New story"}</h3><button className="a-icon-btn" aria-label="Close editor" onClick={() => setDraft(null)}><X size={17} /></button></header>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-          <div className="grid gap-4 sm:grid-cols-2"><label><span className="a-label">Title *</span><input className="a-input" value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label><label><span className="a-label">Slug</span><input className="a-input" placeholder="Generated from title" value={draft.slug} onChange={event => setDraft({ ...draft, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-") })} /></label><label><span className="a-label">Author</span><input className="a-input" value={draft.author} onChange={event => setDraft({ ...draft, author: event.target.value })} /></label><label><span className="a-label">Tags (comma separated)</span><input className="a-input" value={tagsInput} onChange={event => setTagsInput(event.target.value)} /></label></div>
+    {draft && <AdminEditor title={draft.id ? "Edit story" : "New story"} size="medium" onClose={() => setDraft(null)}
+      submit={draft.status === "published" ? "Publish story" : "Save draft"} onSave={save} pending={busy || uploading} notice={uploadError}>
+      <div className="editor-stack">
+          <div className="grid gap-4 sm:grid-cols-2"><label><span className="a-label">Headline</span><input className="a-input" value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label><label><span className="a-label">Slug</span><input className="a-input" placeholder="Generated from title" value={draft.slug} onChange={event => setDraft({ ...draft, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-") })} /></label><label><span className="a-label">Author</span><input className="a-input" value={draft.author} onChange={event => setDraft({ ...draft, author: event.target.value })} /></label><label><span className="a-label">Tags (comma separated)</span><input className="a-input" value={tagsInput} onChange={event => setTagsInput(event.target.value)} /></label></div>
           <label className="block"><span className="a-label">Excerpt</span><textarea className="a-input min-h-20" maxLength={1000} value={draft.excerpt} onChange={event => setDraft({ ...draft, excerpt: event.target.value })} /></label>
-          <label className="block"><span className="a-label">Story</span><textarea className="a-input min-h-64" value={draft.body} onChange={event => setDraft({ ...draft, body: event.target.value })} /></label>
-          <div><span className="a-label">Cover image</span><div className="mt-1 flex flex-wrap items-start gap-4">{draft.coverImage && <span className="relative h-24 w-36 shrink-0 bg-slate-100"><Image src={imageUrl(draft.coverImage)} alt="Story cover preview" fill sizes="144px" unoptimized className="object-cover" /></span>}<div className="min-w-0 flex-1"><input className="a-input font-mono text-xs" value={draft.coverImage} onChange={event => setDraft({ ...draft, coverImage: event.target.value })} placeholder="/uploads/story-cover.jpg or https://…" />{canUpload && <label className="a-btn a-btn-outline mt-2 w-fit cursor-pointer">{uploading ? <BookLoader size="sm" label="Uploading story cover" /> : <UploadCloud size={14} />}{uploading ? "Uploading…" : "Upload cover"}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={uploading} onChange={event => void upload(event.target.files?.[0])} /></label>}{!canUpload && <p className="mt-2 text-xs text-slate-500">Your role can edit stories, but image uploads require the products permission. Paste an existing image path instead.</p>}</div></div></div>
+          <label className="block"><span className="a-label">Story</span><textarea className="a-input min-h-36" value={draft.body} onChange={event => setDraft({ ...draft, body: event.target.value })} /></label>
+          <div><span className="a-label">Cover image</span><div className="mt-1 flex flex-wrap items-start gap-4">{draft.coverImage && <span className="relative h-24 w-36 shrink-0 bg-slate-100"><Image src={imageUrl(draft.coverImage)} alt="Story cover preview" fill sizes="144px" unoptimized className="object-cover" /></span>}<div className="min-w-0 flex-1"><input className="a-input font-mono text-xs" value={draft.coverImage} onChange={event => setDraft({ ...draft, coverImage: event.target.value })} aria-label="Cover image URL" placeholder="/uploads/story-cover.jpg or https://…" />{canUpload && <label className="a-btn a-btn-outline mt-2 w-fit cursor-pointer">{uploading ? <BookLoader size="sm" label="Uploading story cover" /> : <UploadCloud size={14} />}{uploading ? "Uploading…" : "Upload cover"}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={uploading} onChange={event => void upload(event.target.files?.[0])} /></label>}{!canUpload && <p className="mt-2 text-xs text-slate-500">Your role can edit stories, but image uploads require the products permission. Paste an existing image path instead.</p>}</div></div></div>
           <label className="block max-w-xs"><span className="a-label">Publication status</span><select className="a-input" value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value as ProductStatus })}><option value="draft">Draft</option><option value="published">Published</option></select></label>
-        </div>
-        <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-800"><button className="a-btn a-btn-outline" disabled={busy || uploading} onClick={() => setDraft(null)}>Cancel</button><button className="a-btn a-btn-rose" disabled={busy || uploading || !draft.title.trim() || !draft.body.trim()} onClick={() => void save()}>{busy ? <BookLoader size="sm" label="Saving story" /> : <Save size={15} />}{busy ? "Saving…" : draft.status === "published" ? "Publish story" : "Save draft"}</button></footer>
-      </section>
-    </div>}
+      </div>
+    </AdminEditor>}
   </div>;
 }

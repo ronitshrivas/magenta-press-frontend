@@ -58,8 +58,8 @@ export interface Product {
 }
 
 export interface ProductSummary extends Pick<Product,
-  "id" | "slug" | "title" | "author" | "shortDescription" | "language" | "image" | "backImage" | "price" | "priceMinor" |
-  "currency" | "currencySymbol" | "availability" | "stock" | "trackInventory" | "category" | "series" | "featured" | "type" | "status"> {}
+  "id" | "slug" | "title" | "author" | "shortDescription" | "edition" | "language" | "image" | "backImage" | "price" | "priceMinor" | "priceUsd" | "priceMinorUsd" |
+  "currency" | "currencySymbol" | "mrp" | "availability" | "stock" | "trackInventory" | "category" | "series" | "featured" | "type" | "status"> {}
 
 export interface NewsPostSummary {
   id: string;

@@ -130,7 +130,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <section>
+    <section className="account-settings">
       <p className="eyebrow muted">Preferences & security</p>
       <h2 className="type-section mt-3">Account settings</h2>
 
@@ -138,7 +138,7 @@ export default function SettingsPage() {
       <form className="mt-8 border-y border-line py-6" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
         <h3 className="font-medium">Profile</h3>
         <p className="mt-1 text-sm muted">Update how your name and phone number appear on orders and comments.</p>
-        <div className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="label">Full name</span>
             <input className="input" maxLength={120} required value={displayName} onChange={event => setDisplayName(event.target.value)} />
@@ -152,7 +152,7 @@ export default function SettingsPage() {
           <div><dt className="muted">Email</dt><dd className="mt-1 break-all">{user?.email}</dd></div>
           <div><dt className="muted">Role</dt><dd className="mt-1 capitalize">{user?.role?.replaceAll("_", " ") || "Customer"}</dd></div>
         </dl>
-        <button className="button button-secondary mt-5" disabled={savingProfile} type="submit">
+        <button className="button button-primary mt-5" disabled={savingProfile} type="submit">
           {savingProfile && <BookLoader size="sm" label="Saving profile" />}
           {savingProfile ? "Saving…" : "Save profile"}
         </button>
@@ -160,7 +160,7 @@ export default function SettingsPage() {
 
       {/* Email Verification (OTP) */}
       <div className="border-b border-line py-6">
-        <h3 className="flex items-center gap-2 font-medium"><ShieldCheck size={17} className="text-action" />Email verification (OTP)</h3>
+        <h3 className="flex items-center gap-2 font-medium"><ShieldCheck size={17} className="text-action" />Email verification</h3>
         <p className="mt-2 text-sm muted">Verify your email address with a one-time 6-digit code.</p>
         {otpVerified ? (
           <p className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-[var(--success)]" role="status">

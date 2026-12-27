@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { calculateShipping, cartSubtotal } from "@/lib/commerce";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { calculateShipping, cartSubtotal, storefrontPrice, toSummary, hasPrice } from "@/lib/commerce";
 import { defaultShipping } from "@/lib/defaults";
 import { api, ApiError } from "@/lib/api";
 import type {
@@ -23,6 +23,7 @@ interface StoreValue {
   orders: Order[];
   addresses: Address[];
   products: ProductSummary[];
+  catalogue: ProductSummary[];
   categories: Category[];
   pageOverrides: Record<string, ContentPage>;
   cms: CmsSettings;
@@ -57,7 +58,7 @@ interface StoreValue {
   deleteCategory: (category: Category) => Promise<void>;
   moveCategory: (id: string, direction: -1 | 1) => void;
   updateOrder: (id: string, patch: Partial<Order>) => Promise<Order>;
-  adjustInventory: (bookId: string, quantity: number) => Promise<void>;
+  adjustInventory: (bookId: string, quantity: number, reason?: string) => Promise<void>;
   saveCms: (settings: CmsSettings) => Promise<void>;
   saveShipping: (settings: ShippingSettings) => Promise<void>;
   savePage: (page: ContentPage) => Promise<void>;
@@ -95,7 +96,7 @@ export function StoreProvider({
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
-  const [products, setProducts] = useState(initialProducts);
+  const [catalogue, setProducts] = useState(initialProducts);
   const [categories, setCategories] = useState(initialCategories);
   const [pageOverrides, setPageOverrides] = useState<Record<string, ContentPage>>({});
   const [cms, setCms] = useState(initialCms);
@@ -104,34 +105,37 @@ export function StoreProvider({
   const [notices, setNotices] = useState<Notice[]>([]);
   const [currency, setCurrencyState] = useState<StoreCurrency>("INR");
 
-  const loadProductsForCurrency = useCallback(async (nextCurrency: StoreCurrency) => {
-    const collected: ProductSummary[] = [];
-    let page = 1;
-    for (;;) {
-      const result = await api.get<PagedResult<ProductSummary>>(
-        `books?Currency=${encodeURIComponent(nextCurrency)}&page=${page}&pageSize=100`
-      );
-      collected.push(...result.items);
-      if (!result.hasNext || page >= 20) break;
-      page += 1;
+  const products = useMemo(() => catalogue.map(book => storefrontPrice(book, currency)), [catalogue, currency]);
+
+  // A statically rendered cart may predate the last price edit. Refresh the base
+  // catalogue once, keeping both admin-entered prices in the same record.
+  const refreshPrices = hydrated && (cart.length > 0 || currency === "USD") && catalogue === initialProducts;
+  useEffect(() => {
+    if (!refreshPrices) return;
+    let active = true;
+    async function refresh() {
+      const books: ProductSummary[] = [];
+      for (let page = 1; active; page++) {
+        const result = await api.get<PagedResult<ProductSummary>>(`books?page=${page}&pageSize=100`);
+        books.push(...result.items);
+        if (!result.hasNext || !result.items.length) break;
+      }
+      if (active && books.length) setProducts(current => current === initialProducts ? books : current);
     }
-    if (collected.length) setProducts(collected);
-  }, []);
+    void refresh().catch(() => { /* Keep the server-rendered catalogue when offline. */ });
+    return () => { active = false; };
+  }, [refreshPrices, initialProducts]);
 
   const setCurrency = useCallback((next: StoreCurrency) => {
     setCurrencyState(next);
     try { localStorage.setItem(CURRENCY_KEY, next); } catch { /* storage unavailable */ }
-    void loadProductsForCurrency(next).catch(() => undefined);
-  }, [loadProductsForCurrency]);
+  }, []);
 
   useEffect(() => {
     let saved: string | null = null;
     try { saved = localStorage.getItem(CURRENCY_KEY); } catch { /* storage unavailable */ }
-    if (saved === "USD") {
-      setCurrencyState("USD");
-      void loadProductsForCurrency("USD").catch(() => undefined);
-    }
-  }, [loadProductsForCurrency]);
+    if (saved === "USD") setCurrencyState("USD");
+  }, []);
 
   const notify = useCallback((message: string, tone: Notice["tone"] = "success") => {
     const id = Date.now() + Math.random();
@@ -358,7 +362,7 @@ export function StoreProvider({
   }, [handleAuthError]);
 
   const checkout = async (input: { addressId?: string; address?: AddressInput }): Promise<Order> => {
-    const order = await api.post<Order>("checkout", input);
+    const order = await api.post<Order>("checkout", { ...input, currency });
     setCart([]);
     setOrders(current => [order, ...current.filter(item => item.id !== order.id)]);
     return order;
@@ -375,20 +379,65 @@ export function StoreProvider({
     }
   };
 
-  const subtotalMinor = cartSubtotal(cart);
-  const shippingMinor = calculateShipping(subtotalMinor, shipping);
+  const pricedCart = useMemo(() => {
+    const byId = new Map(products.map(book => [book.id, book]));
+    return cart.map(line => {
+      const book = byId.get(line.bookId);
+      if (!book || !hasPrice(book)) return { ...line, currency: "" };
+      return { ...line, currency, priceMinor: book.priceMinor, lineTotalMinor: book.priceMinor * line.quantity };
+    });
+  }, [cart, products, currency]);
+  const subtotalMinor = pricedCart.every(line => line.currency) ? cartSubtotal(pricedCart) : 0;
+  const shippingMinor = currency === "INR" ? calculateShipping(subtotalMinor, shipping) : 0;
   const totalMinor = subtotalMinor + shippingMinor;
 
   // ---- Admin operations (capability-gated by the backend; all actions are audited there) ----
 
   const saveProduct = async (product: Product) => {
-    const saved = await api.put<Product>(`admin/products/${encodeURIComponent(product.id)}`, product);
-    const summary: ProductSummary = {
-      id: saved.id, slug: saved.slug, title: saved.title, author: saved.author, shortDescription: saved.shortDescription,
-      language: saved.language, image: saved.image, price: saved.price, priceMinor: saved.priceMinor, currency: saved.currency,
-      availability: saved.availability, stock: saved.stock ?? null, trackInventory: saved.trackInventory, category: saved.category,
-      series: saved.series, featured: saved.featured, type: saved.type, status: product.status
+    const payload = {
+      id: product.id,
+      slug: product.slug,
+      title: product.title,
+      shortDescription: product.shortDescription,
+      description: product.description,
+      author: product.author,
+      publisher: product.publisher,
+      isbn10: product.isbn10 ?? null,
+      isbn13: product.isbn13 ?? null,
+      edition: product.edition ?? null,
+      pages: product.pages ?? null,
+      binding: product.binding ?? null,
+      type: product.type,
+      category: product.category,
+      categoryPath: product.categoryPath,
+      collection: product.collection,
+      series: product.series,
+      seriesCode: product.seriesCode,
+      language: product.language,
+      currency: product.currency,
+      price: product.price,
+      priceMinor: product.priceMinor,
+      priceUsd: product.priceUsd,
+      priceMinorUsd: product.priceMinorUsd,
+      mrp: product.mrp ?? null,
+      sku: product.sku,
+      productCode: product.productCode,
+      availability: product.availability,
+      stock: product.stock ?? 0,
+      trackInventory: product.trackInventory,
+      shippingNote: product.shippingNote,
+      sourceImages: product.sourceImages ?? [],
+      image: product.image,
+      backImage: product.backImage ?? null,
+      images: product.images,
+      status: product.status ?? "published",
+      featured: product.featured,
+      searchText: product.searchText ?? "",
+      sourceUrl: product.sourceUrl ?? "",
+      digitalStoragePath: product.digitalStoragePath ?? null,
     };
+    const saved = await api.put<Product>(`admin/products/${encodeURIComponent(product.id)}`, payload);
+    const summary = toSummary(saved);
     setProducts(current => current.some(item => item.id === saved.id)
       ? current.map(item => item.id === saved.id ? summary : item)
       : [summary, ...current]);
@@ -452,11 +501,11 @@ export function StoreProvider({
     return updated;
   };
 
-  const adjustInventory = async (bookId: string, quantity: number) => {
+  const adjustInventory = async (bookId: string, quantity: number, reason = "manual_adjustment") => {
     if (!Number.isInteger(quantity) || quantity < 0) { notify("Inventory must be a non-negative integer", "error"); return; }
     const product = products.find(item => item.id === bookId);
     const currentStock = product?.trackInventory ? product.stock ?? 0 : 0;
-    await api.post("admin/products/inventory", { bookId, delta: quantity - currentStock, reason: "manual_adjustment" });
+    await api.post("admin/products/inventory", { bookId, delta: quantity - currentStock, reason });
     setProducts(current => current.map(item => item.id === bookId ? { ...item, stock: quantity, trackInventory: true } : item));
     notify("Inventory quantity updated");
   };
@@ -499,7 +548,7 @@ export function StoreProvider({
 
   return <StoreContext.Provider value={{
     hydrated, user, role: user?.role, capabilities: user?.capabilities ?? [],
-    cart, wishlist, orders, addresses, products, categories, pageOverrides, cms, shipping, enquiries, notices,
+    cart: pricedCart, wishlist, orders, addresses, products, catalogue, categories, pageOverrides, cms, shipping, enquiries, notices,
     currency, setCurrency,
     cartCount: cart.reduce((sum, item) => sum + item.quantity, 0), subtotalMinor, shippingMinor, totalMinor,
     notify, dismissNotice, signIn, register, updateProfile, logout,

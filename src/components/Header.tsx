@@ -1,5 +1,6 @@
 "use client";
 
+import { CartClient } from "./CartClient";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -21,11 +22,12 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
+  const bag = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const pathname = usePathname();
 
-  useEffect(() => { setMenuOpen(false); setSearchOpen(false); }, [pathname]);
+  useEffect(() => { setMenuOpen(false); setSearchOpen(false); bag.current?.close(); }, [pathname]);
   useEffect(() => {
     if (!searchOpen && !menuOpen) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setSearchOpen(false); setMenuOpen(false); } };
@@ -51,47 +53,32 @@ export function Header() {
   const suggestions = query.trim() ? products.filter(product => `${product.title} ${product.author} ${product.language}`.toLowerCase().includes(query.toLowerCase().trim())).slice(0, 5) : [];
 
   return <>
-    {/* Announcement strip hidden on request.
-    <div className="bg-ink px-4 py-2 text-center text-xs leading-relaxed tracking-wide text-paper">
-      {cms.announcement} <Link href="/page/shipping-and-delivery-policy" className="ml-2 whitespace-nowrap underline underline-offset-4">Delivery information</Link>
-    </div>
-    */}
-    <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
-      <div className="shell flex h-20 items-center justify-between gap-5">
-        <button className="icon-button md:hidden" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
-        <Link href="/" className="flex min-w-0 items-center gap-3" aria-label="MagentaPress home">
-          <Image src="/assets/logos/magentapress-logo.png" alt="" width={45} height={45} priority />
-          <span className="hidden text-sm font-medium tracking-[.17em] sm:block">MAGENTAPRESS</span>
-        </Link>
-        <nav className="hidden items-center gap-8 font-editorial text-[17px] md:flex" aria-label="Primary navigation">
-          {navigation.map(item => <Link key={item.href} href={item.href} className={`py-3 transition-colors hover:text-action ${pathname === item.href ? "text-action" : ""}`}>{item.label}</Link>)}
-        </nav>
-        <div className="flex items-center gap-1">
-          <div
-            className="hidden items-center rounded-full border border-line bg-surface/60 p-0.5 text-[11px] font-medium sm:inline-flex"
-            role="group"
-            aria-label="Currency"
-          >
-            {(["INR", "USD"] as const).map(code => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={currency === code}
-                onClick={() => setCurrency(code)}
-                className={`rounded-full px-2.5 py-1 transition-colors ${currency === code ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
-              >
+    <div className="press press-header">
+      <header id="head">
+        <div className="wrap top">
+          <button className="ibtn mobile" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu size={21} /></button>
+          <PressBrand />
+          <nav aria-label="Primary navigation">
+            {navigation.map(item => <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>{item.label}</Link>)}
+          </nav>
+          <div className="tools">
+            <div className="currency" role="group" aria-label="Currency">
+              {(["INR", "USD"] as const).map(code => <button key={code} aria-pressed={currency === code} onClick={() => setCurrency(code)}>
                 {code === "INR" ? "₹ INR" : "$ USD"}
-              </button>
-            ))}
+              </button>)}
+            </div>
+            <button className="ibtn" onClick={() => setSearchOpen(true)} aria-label="Search books"><Search size={21} /></button>
+            <Link className="ibtn profile" href={user ? "/account" : "/login"} aria-label={user ? "Your account" : "Sign in"}><UserRound size={21} /></Link>
+            <button className="ibtn basket" aria-haspopup="dialog" onClick={() => bag.current?.showModal()} aria-label={"Cart with " + cartCount + " items"}><ShoppingBag size={21} /><span>{cartCount}</span></button>
           </div>
-          <button className="icon-button" onClick={() => setSearchOpen(true)} aria-label="Search books"><Search size={20} /></button>
-          <Link className="icon-button hidden sm:inline-flex" href={user ? "/account" : "/login"} aria-label={user ? "Your account" : "Sign in"}><UserRound size={20} /></Link>
-          <Link className="icon-button relative" href="/cart" aria-label={`Cart with ${cartCount} items`}><ShoppingBag size={20} />
-            <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center bg-action px-1 text-[11px] font-medium leading-none text-paper">{cartCount}</span>
-          </Link>
         </div>
-      </div>
-    </header>
+      </header>
+    </div>
+
+    <dialog ref={bag} className="press bag-drawer" aria-label="Shopping bag"
+      onClick={event => { if (event.target === event.currentTarget) bag.current?.close(); }}>
+      <CartClient onClose={() => bag.current?.close()} />
+    </dialog>
 
     <AnimatePresence>
       {searchOpen && <>
@@ -156,7 +143,7 @@ export function Header() {
                   type="button"
                   aria-pressed={currency === code}
                   onClick={() => setCurrency(code)}
-                  className={`min-h-8 rounded-full px-3 transition-colors ${currency === code ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+                  className={`min-h-8 rounded-full px-3 transition-colors ${currency === code ? "bg-[#701B3F] text-paper" : "text-muted hover:text-ink"}`}
                 >
                   {code === "INR" ? "₹ INR" : "$ USD"}
                 </button>
@@ -168,4 +155,10 @@ export function Header() {
       </>}
     </AnimatePresence>
   </>;
+}
+
+export function PressBrand() {
+  return <Link href="/" className="brand" aria-label="MagentaPress home">
+    <span className="logo"><span className="mark"><i /><b /></span></span>MAGENTAPRESS
+  </Link>;
 }

@@ -1,12 +1,25 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
+import { ArrowRight, BookOpen } from "lucide-react";
 import { DownloadButton } from "@/components/DownloadButton";
 import { useStore } from "@/components/StoreProvider";
+import { coverUrl } from "@/lib/image-url";
 
 export default function LibraryPage() {
   const { orders } = useStore();
-  const owned = orders.filter(order => order.paymentStatus === "succeeded").flatMap(order => order.items.filter(item => item.type !== "physical_book").map(item => ({ order, item })));
-  return <section><p className="eyebrow muted">Purchased digital editions</p><h2 className="editorial-title mt-3 text-4xl">Digital library</h2><p className="mt-4 max-w-xl text-sm muted">Files are released only after verified payment and an ownership check. Download tickets are single-use and expire quickly.</p>{owned.length ? <div className="mt-8 border-t border-line">{owned.map(({ order, item }) => <div key={`${order.id}-${item.bookId}`} className="flex flex-wrap items-center justify-between gap-4 border-b border-line py-5"><div><p className="font-medium">{item.title}</p><p className="mt-1 text-xs muted">{item.language} · Order {order.id}</p></div><DownloadButton orderId={order.id} productId={item.bookId} /></div>)}</div> : <div className="mt-8 border-y border-line py-16 text-center"><BookOpen className="mx-auto muted" /><h3 className="editorial-title mt-4 text-3xl">No digital purchases yet.</h3><p className="mx-auto mt-3 max-w-md text-sm muted">Digital editions you purchase will appear here for secure download.</p><Link href="/shop/books" className="button button-secondary mt-6">Browse books</Link></div>}</section>;
+  const owned = orders.filter(order => order.paymentStatus === "succeeded")
+    .flatMap(order => order.items.filter(item => item.type !== "physical_book").map(item => ({ order, item })));
+  return <section>
+    <div className="account-title"><div><p className="eyebrow">Your e-books</p><h2>Digital library</h2></div></div>
+    {owned.length ? owned.map(({order,item}) => <div key={order.id + "-" + item.bookId} className="library-row">
+      <Image src={coverUrl({...item,id:item.bookId})} width={44} height={66} alt="" />
+      <div><h3>{item.title}</h3><small>{item.language} · Order {order.id}</small></div>
+      <DownloadButton orderId={order.id} productId={item.bookId} />
+    </div>) : <div className="account-empty">
+      <BookOpen size={31} /><h3>No digital purchases yet</h3><p>Your purchased e-books will appear here.</p>
+      <Link href="/page/e-books" className="button button-secondary">Browse e-books <ArrowRight size={16} /></Link>
+    </div>}
+  </section>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
+import { AdminEditor } from "@/components/AdminEditor";
 import { FileSpreadsheet, RefreshCw, Send, X, XCircle } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { useAdminOrders } from "@/hooks/useAdminOrders";
@@ -23,6 +24,9 @@ const statuses: OrderStatus[] = [
 export default function AdminOrders() {
   const { updateOrder, notify } = useStore();
   const { orders, setRemote, loading, reload } = useAdminOrders();
+  const [editing,setEditing] = useState<Order>();
+  const [status,setStatus] = useState<OrderStatus>("payment_pending");
+  const [tracking,setTracking] = useState("");
   const [filter, setFilter] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [summary, setSummary] = useState<OrderSummaryDto | null>(null);
@@ -199,30 +203,13 @@ export default function AdminOrders() {
                   {order.paymentStatus}
                   <span className="block text-[11px] text-slate-500 dark:text-slate-400">{order.paymentProvider}</span>
                 </td>
+                <td className="capitalize">{order.status.replaceAll("_"," ")}</td>
                 <td>
-                  <select
-                    className="a-input w-44 capitalize"
-                    value={order.status}
-                    onChange={event => void update(order, { status: event.target.value as OrderStatus })}
-                  >
-                    {statuses.map(status => (
-                      <option key={status} value={status} disabled={!canTransitionOrder(order.status, status)}>
-                        {status.replaceAll("_", " ")}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  <input
-                    className="a-input w-36 font-mono"
-                    defaultValue={order.trackingCode || ""}
-                    placeholder="Tracking code"
-                    onBlur={event => {
-                      if (event.target.value !== (order.trackingCode || "")) {
-                        void update(order, { trackingCode: event.target.value });
-                      }
-                    }}
-                  />
+                  <button className="a-btn a-btn-outline" aria-label={"Edit order " + order.id} onClick={() => {
+                    setEditing(order);
+                    setStatus(order.status);
+                    setTracking(order.trackingCode || "");
+                  }}>{order.trackingCode || "Edit order"}</button>
                 </td>
                 <td>
                   <div className="space-y-1.5">
@@ -254,9 +241,33 @@ export default function AdminOrders() {
       </div>
 
       {/* Order Summary & Adjustments Modal */}
+      {editing && <AdminEditor title="Edit order" submit="Save order" onClose={() => setEditing(undefined)}
+        onSave={async () => {
+          const changes: Partial<Order> = {};
+          if (status !== editing.status) changes.status = status;
+          if (tracking.trim() !== (editing.trackingCode || "")) changes.trackingCode = tracking.trim();
+          if (Object.keys(changes).length) {
+            const updated = await updateOrder(editing.id,changes);
+            setRemote(current => current.map(item => item.id === editing.id ? updated : item));
+          }
+          setEditing(undefined);
+        }}>
+        <div className="editor-stack">
+          <div className="editor-panel">
+            <strong>#{editing.id}</strong><small>{editing.email}</small>
+            <div className="mt-4 flex justify-between gap-3"><span>Total</span><strong>{formatMoney(editing.totalMinor, editing.currency)}</strong></div>
+          </div>
+          <label><span className="a-label">Order status</span>
+            <select className="a-input capitalize" value={status} onChange={event => setStatus(event.target.value as OrderStatus)}>
+              {statuses.map(value => <option key={value} value={value} disabled={value !== editing.status && !canTransitionOrder(editing.status,value)}>{value.replaceAll("_"," ")}</option>)}
+            </select>
+          </label>
+          <label><span className="a-label">Tracking code</span><input className="a-input" value={tracking} onChange={event => setTracking(event.target.value)} /></label>
+        </div>
+      </AdminEditor>}
       {selectedOrder && (
         <div
-          className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/55 p-3 sm:p-6"
+          className="order-editor fixed inset-0 z-[90] grid place-items-center bg-slate-950/55 p-3 sm:p-6"
           role="presentation"
           onClick={event => { if (event.target === event.currentTarget && !adjBusy) setSelectedOrder(null); }}
         >

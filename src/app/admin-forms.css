@@ -1,0 +1,122 @@
+﻿/* Shared editing surfaces for the admin workspace */
+.admin-console {
+  --form-border:#d8d0c9;
+  --form-soft:#f8f6f2;
+  --form-text:#483f40;
+}
+.dark .admin-console {
+  --form-border:#554d52;
+  --form-soft:#312c30;
+  --form-text:#e7dedc;
+}
+.admin-console .a-label {
+  color:var(--form-text);
+  font:700 13px/1.45 var(--sans);
+  margin-bottom:7px;
+}
+.admin-console .a-input {
+  background:var(--surface);
+  border:1px solid var(--form-border);
+  border-radius:9px;
+  color:var(--panel-ink);
+  font:400 14px/1.5 var(--sans);
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:10px 12px;
+}
+.admin-console .a-input.pl-8 {padding-left:36px}
+.admin-console .a-input::placeholder {color:var(--workspace-muted)}
+.admin-console .a-input:focus {outline:none;border-color:var(--workspace-wine);box-shadow:0 0 0 3px var(--active)}
+.admin-console .a-input:disabled {background:var(--form-soft)}
+.admin-console textarea.a-input {min-height:96px;resize:vertical}
+.admin-console textarea.min-h-32,.admin-console textarea.min-h-36 {min-height:156px}
+.admin-console textarea.min-h-56 {min-height:220px}
+.admin-console input:is([type=checkbox],[type=radio]) {width:17px;height:17px;flex:none;accent-color:#95114e}
+.admin-console .admin-table .a-input {min-height:36px;padding:6px 10px;font-size:13px}
+.admin-console .a-btn {border-radius:9px;gap:8px;font:650 14px/1.3 var(--sans);min-height:42px}
+.admin-console .a-btn-outline {border-color:var(--form-border)}
+.admin-console .a-btn-outline:hover:not(:disabled) {color:var(--workspace-wine);border-color:var(--workspace-wine);background:var(--active)}
+.admin-console .a-btn-primary,.admin-console .a-btn-rose {background:#911049;color:white}
+.admin-console .a-btn-primary:hover:not(:disabled),.admin-console .a-btn-rose:hover:not(:disabled) {background:#72103d}
+body:has(.admin-editor[open]) {overflow:hidden}
+.admin-editor,.order-editor>section {
+  margin:auto;
+  border:0;
+  color:var(--panel-ink);
+  background:var(--surface);
+  border-radius:18px;
+  padding:0;
+  width:min(500px,94vw);
+  max-width:none;
+  max-height:min(90dvh,970px);
+  overflow:hidden;
+  box-shadow:0 10px 40px #37112316,0 2px 6px #34142408;
+}
+.admin-editor[open] {display:flex;flex-direction:column}
+.admin-editor::backdrop,.admin-console .order-editor {background:rgb(31 22 25 / .38);backdrop-filter:blur(3px)}
+.admin-editor.editor-medium {width:min(610px,94vw)}
+.admin-editor.editor-wide,.admin-console .order-editor>section {width:min(770px,94vw)}
+.admin-editor form {display:flex;flex-direction:column;min-height:0}
+.editor-head,.editor-foot,.admin-console .order-editor header {
+  display:flex;gap:12px;align-items:center;flex:none;justify-content:space-between;
+  padding:17px 25px;border-bottom:1px solid var(--edge);height:auto;
+}
+.editor-head h2,.admin-console .order-editor header h3 {font:400 26px/1.22 var(--serif);letter-spacing:-.035em;overflow-wrap:anywhere}
+.editor-head .a-icon-btn {margin-right:-10px}
+.editor-tabs {display:flex;gap:22px;padding:0 26px;border-bottom:1px solid var(--edge);overflow:auto;scrollbar-width:thin;flex:none}
+.editor-tabs button {color:var(--workspace-muted);font-size:14px;font-weight:700;min-height:51px;border-bottom:2px solid transparent;white-space:nowrap}
+.editor-tabs button[aria-selected=true] {border-color:var(--workspace-wine);color:var(--workspace-wine)}
+.editor-body {padding:24px 26px;overflow:auto;overscroll-behavior:contain;flex:auto;min-height:0}
+.editor-foot {padding:16px 25px;border-bottom:0;border-top:1px solid var(--edge);justify-content:flex-end;flex-wrap:wrap}
+.editor-grid,.editor-stack,.editor-covers {display:grid;gap:17px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.editor-stack {grid-template-columns:minmax(0,1fr)}
+.editor-body label {min-width:0}
+.editor-full {grid-column:1/-1}
+.editor-option {display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:14px}
+.editor-grid>.editor-option {align-self:end}
+.editor-panel,.editor-body details,.admin-console .order-editor form {padding:18px 20px;border-radius:12px;background:var(--form-soft);border:1px solid var(--edge)}
+.editor-body summary {cursor:pointer;font-weight:650;color:var(--form-text)}
+.editor-body small,.editor-list-row small,.editor-help {display:block;font-size:13px;color:var(--workspace-muted);margin-top:6px}
+.editor-error {padding:12px 24px;color:#a73636;background:#fbecec;font-size:13px;overflow-wrap:anywhere}
+.dark .editor-error {background:#48252d;color:#ffb5b5}
+.editor-covers {align-items:stretch}
+.editor-cover {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px 12px;background:var(--form-soft);border-radius:12px}
+.editor-placeholder,.editor-cover img {width:94px;height:138px;border-radius:6px}
+.editor-placeholder {border:1px dashed var(--form-border);display:grid;place-items:center;color:var(--workspace-muted)}
+.editor-cover img {object-fit:contain}
+.editor-link {font-weight:650;color:var(--workspace-wine)}
+.editor-link:disabled {opacity:.45}
+.editor-help {margin-top:17px}
+.editor-list-row {display:flex;gap:15px;align-items:center;justify-content:space-between;padding:17px 24px;overflow-wrap:anywhere}
+.editor-list-row+.editor-list-row {border-top:1px solid var(--edge)}
+.editor-list-row button {flex:none}
+@media(prefers-reduced-motion:no-preference){
+  .admin-editor[open] {animation:editor-in .17s ease-out}
+  @keyframes editor-in {from{transform:translateY(6px);opacity:0}}
+}
+@media(max-width:720px){
+  .admin-editor,.admin-editor.editor-medium,.admin-editor.editor-wide {width:96vw;max-height:94dvh;border-radius:14px}
+  .editor-head,.editor-foot,.admin-console .order-editor header {padding:13px 17px}
+  .editor-head h2,.admin-console .order-editor header h3 {font-size:23px}
+  .editor-body,.editor-list-row {padding:18px 16px}
+  .editor-tabs {padding-inline:16px;gap:17px}
+  .editor-tabs button {font-size:13px;min-height:46px}
+  .editor-grid {grid-template-columns:minmax(0,1fr);gap:14px}
+  .editor-grid>* {grid-column:1/-1}
+  .admin-console .a-input {font-size:16px}
+  .editor-covers {gap:8px}
+  .editor-cover {padding:15px 6px;gap:12px}
+  .admin-console .editor-cover .a-btn {padding-inline:8px;font-size:12px}
+  .editor-panel,.editor-body details {padding:14px}
+  .editor-foot .a-btn {padding-inline:12px}
+}
+.editor-panel {overflow-wrap:anywhere}
+@media(max-width:430px){
+  .editor-tabs {padding-inline:11px;gap:0;justify-content:space-between}
+  .editor-tabs button {font-size:clamp(11px,3.2vw,13px);letter-spacing:-.015em}
+}
+@media(max-width:345px){
+  .editor-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .editor-tabs button {font-size:13px;min-height:38px}
+}

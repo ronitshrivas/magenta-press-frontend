@@ -17,5 +17,5 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const all = await getProductSummaries();
   const related = all.filter(item => item.id !== product.id && (item.series === product.series || item.language === product.language)).slice(0, 4);
   const structured = { "@context": "https://schema.org", "@type": "Book", name: product.title, author: { "@type": "Person", name: product.author }, inLanguage: product.language, isbn: product.isbn13 || product.isbn10 || undefined, numberOfPages: product.pages || undefined, image: imageUrl(product.image), offers: { "@type": "Offer", priceCurrency: product.currency, price: (product.priceMinor / 100).toFixed(2), availability: product.availability === "available" ? "https://schema.org/InStock" : "https://schema.org/OutOfStock" } };
-  return <><ProductDetail product={product} related={related} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, "\\u003c") }} /><span className="sr-only">Price {formatMoney(product.priceMinor)}</span></>;
+  return <><ProductDetail product={product} related={related} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, "\\u003c") }} /><span className="sr-only">Price {formatMoney(product.priceMinor, product.currency)}</span></>;
 }

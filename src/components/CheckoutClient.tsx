@@ -36,7 +36,7 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export function CheckoutClient() {
-  const { user, hydrated, cart, products, addresses, checkout, shipping, notify, currency: storeCurrency } = useStore();
+  const { user, hydrated, cart, subtotalMinor, addresses, checkout, shipping, notify, currency: storeCurrency } = useStore();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -63,6 +63,7 @@ export function CheckoutClient() {
     if (isIndia ? /^\d{6}$/.test(cleanPin) : cleanPin.length >= 3) params.set("pincode", cleanPin);
     if (countryCode) params.set("country", countryCode);
     params.set("currency", storeCurrency);
+    setQuote(null);
     setQuoteLoading(true);
     api.get<Quote>(`checkout/quote?${params.toString()}`)
       .then(value => { if (active) setQuote(value); })
@@ -73,20 +74,12 @@ export function CheckoutClient() {
   if (!hydrated) return <div className="book-loader-pageview" aria-busy="true"><BookLoader size="lg" label="Loading checkout" /></div>;
   if (!user) return <div className="narrow-shell section-space text-center"><LockKeyhole className="mx-auto muted" /><h1 className="type-page-title mt-6">Sign in to check out.</h1><p className="type-body mt-4 muted">Your cart will remain here while you sign in or create an account.</p><Link href="/login?next=/checkout" className="button button-primary mt-7">Sign in or register</Link></div>;
   if (!cart.length) return <div className="narrow-shell section-space text-center"><ShoppingBag className="mx-auto muted" /><h1 className="type-page-title mt-6">Your cart is empty.</h1><Link href="/shop/books" className="button button-primary mt-7">Browse books</Link></div>;
-  const currency = quote?.currency || storeCurrency || "INR";
-  const productById = new Map(products.map(item => [item.id, item]));
-  const localizedCart = cart.map(line => {
-    const match = productById.get(line.bookId);
-    const useMatch = match && (match.currency || "INR").toUpperCase() === currency.toUpperCase();
-    return {
-      ...line,
-      displayPriceMinor: useMatch ? match.priceMinor : line.priceMinor,
-      displayCurrency: useMatch ? match.currency : (line.currency || currency),
-    };
-  });
-  const localSubtotal = localizedCart.reduce((sum, line) => sum + line.displayPriceMinor * line.quantity, 0);
-  const subtotal = quote?.subtotalMinor ?? localSubtotal;
-  const shippingCost = quote?.shippingMinor ?? (currency.toUpperCase() === "INR" ? calculateShipping(localSubtotal, shipping) : 0);
+  if (cart.some(line => !line.currency) || (quote && (quote.currency !== storeCurrency || quote.subtotalMinor !== subtotalMinor))) {
+    return <div className="narrow-shell section-space text-center" role="status">Prices could not be confirmed in {storeCurrency}. <Link href="/cart" className="underline">Review your bag</Link></div>;
+  }
+  const currency = storeCurrency;
+  const subtotal = subtotalMinor;
+  const shippingCost = quote?.shippingMinor ?? (currency === "INR" ? calculateShipping(subtotal, shipping) : 0);
   const total = quote?.totalMinor ?? (subtotal + shippingCost);
   const submit = async (values: FormValues) => {
     const saved = addresses.find(address =>
@@ -141,10 +134,11 @@ export function CheckoutClient() {
               </p>
             )}
           </div>
-          <button className="button button-primary mt-7 w-full sm:w-auto" disabled={isSubmitting}>{isSubmitting ? <BookLoader size="sm" label="Placing order" /> : <LockKeyhole size={16} />}{isSubmitting ? "Placing order…" : "Place order"}</button>
+          {currency === "USD" && !quote && !quoteLoading && <p role="status">Waiting for a confirmed USD total. Check your delivery address or try again.</p>}
+          <button className="button button-primary mt-7 w-full sm:w-auto" disabled={isSubmitting || quoteLoading || (currency === "USD" && !quote)}>{isSubmitting ? <BookLoader size="sm" label="Placing order" /> : <LockKeyhole size={16} />}{isSubmitting ? "Placing order…" : "Place order"}</button>
         </form>
       </div>
-      <aside className="h-fit border border-line bg-surface p-6 lg:sticky lg:top-32"><h2 className="editorial-title text-3xl">Your order</h2><div className="mt-5 max-h-72 space-y-4 overflow-auto border-b border-line pb-5">{localizedCart.map(line => <div key={line.bookId} className="flex justify-between gap-4 text-sm"><span><span className="block">{line.title}</span><span className="text-xs muted">Qty {line.quantity} · {line.language}</span></span><span className="shrink-0 price">{formatMoney(line.displayPriceMinor * line.quantity, line.displayCurrency)}</span></div>)}</div><dl className="mt-5 space-y-3 text-sm"><div className="flex justify-between"><dt className="muted">Subtotal</dt><dd className="price">{formatMoney(subtotal, currency)}</dd></div><div className="flex justify-between"><dt className="muted">Shipping</dt><dd className="price">{quoteLoading ? "Calculating…" : formatMoney(shippingCost, currency)}</dd></div></dl><div className="mt-5 flex items-end justify-between border-t border-line pt-5"><span>Total</span><strong className="editorial-title text-3xl font-medium">{formatMoney(total, currency)}</strong></div></aside>
+      <aside className="h-fit border border-line bg-surface p-6 lg:sticky lg:top-32"><h2 className="editorial-title text-3xl">Your order</h2><div className="mt-5 max-h-72 space-y-4 overflow-auto border-b border-line pb-5">{cart.map(line => <div key={line.bookId} className="flex justify-between gap-4 text-sm"><span><span className="block">{line.title}</span><span className="text-xs muted">Qty {line.quantity} · {line.language}</span></span><span className="shrink-0 price">{formatMoney(line.lineTotalMinor, currency)}</span></div>)}</div><dl className="mt-5 space-y-3 text-sm"><div className="flex justify-between"><dt className="muted">Subtotal</dt><dd className="price">{formatMoney(subtotal, currency)}</dd></div><div className="flex justify-between"><dt className="muted">Shipping</dt><dd className="price">{quoteLoading ? "Calculating…" : formatMoney(shippingCost, currency)}</dd></div></dl><div className="mt-5 flex items-end justify-between border-t border-line pt-5"><span>Total</span><strong className="editorial-title text-3xl font-medium">{formatMoney(total, currency)}</strong></div></aside>
     </div>
   </div>;
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus, Pencil, Save, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AdminEditor } from "@/components/AdminEditor";
+import { Plus, Pencil, Save, Trash2 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
@@ -28,7 +29,7 @@ export default function AdminSettings() {
   const [zoneEstimate, setZoneEstimate] = useState("");
   const [zoneServiceable, setZoneServiceable] = useState(true);
   const [zoneDefault, setZoneDefault] = useState(false);
-  const [zoneBusy, setZoneBusy] = useState(false);
+  const [showZone,setShowZone] = useState(false);
 
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(null);
 
@@ -90,6 +91,7 @@ export default function AdminSettings() {
   };
 
   const editZone = (zone: ShippingZone) => {
+    setShowZone(true);
     setEditingZoneId(zone.id);
     setZoneName(zone.name);
     setZoneCountries((zone.countryCodes || []).join(", "));
@@ -101,36 +103,28 @@ export default function AdminSettings() {
     setZoneDefault(zone.isDefault);
   };
 
-  const addZone = async (event: FormEvent) => {
-    event.preventDefault();
+  const addZone = async () => {
     const rateMinor = Math.round(Number(zoneRateInr) * 100);
     const rateMinorUsd = zoneRateUsd.trim() ? Math.round(Number(zoneRateUsd) * 100) : null;
     const freeMinor = zoneFreeThreshold.trim() ? Math.round(Number(zoneFreeThreshold) * 100) : null;
     if (!zoneName.trim() || !Number.isFinite(rateMinor) || rateMinor < 0) {
-      notify("Enter a valid zone name and INR rate.", "error");
-      return;
+      throw new Error("Enter a valid zone name and INR rate.");
     }
-    setZoneBusy(true);
-    try {
-      const saved = await api.post<ShippingZone>("admin/shipping-zones", {
-        id: editingZoneId,
-        name: zoneName.trim(),
-        countryCodes: zoneCountries.split(",").map(c => c.trim().toUpperCase()).filter(Boolean),
-        rateMinor,
-        rateMinorUsd: rateMinorUsd !== null && Number.isFinite(rateMinorUsd) ? rateMinorUsd : null,
-        freeShippingThresholdMinor: freeMinor !== null && Number.isFinite(freeMinor) ? freeMinor : null,
-        deliveryEstimate: zoneEstimate.trim() || null,
-        isServiceable: zoneServiceable,
-        isDefault: zoneDefault,
-      });
-      setZones(current => [...current.filter(z => z.id !== saved.id), saved].sort((a, b) => a.id - b.id));
-      resetZoneForm();
-      notify(editingZoneId ? "Shipping zone updated" : "Shipping zone saved");
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not save shipping zone", "error");
-    } finally {
-      setZoneBusy(false);
-    }
+
+    const saved = await api.post<ShippingZone>("admin/shipping-zones", {
+      id: editingZoneId,
+      name: zoneName.trim(),
+      countryCodes: zoneCountries.split(",").map(c => c.trim().toUpperCase()).filter(Boolean),
+      rateMinor,
+      rateMinorUsd: rateMinorUsd !== null && Number.isFinite(rateMinorUsd) ? rateMinorUsd : null,
+      freeShippingThresholdMinor: freeMinor !== null && Number.isFinite(freeMinor) ? freeMinor : null,
+      deliveryEstimate: zoneEstimate.trim() || null,
+      isServiceable: zoneServiceable,
+      isDefault: zoneDefault,
+    });
+    setZones(current => [...current.filter(z => z.id !== saved.id), saved].sort((a, b) => a.id - b.id));
+    setShowZone(false);
+    notify(editingZoneId ? "Shipping zone updated" : "Shipping zone saved");
   };
 
   const deleteZone = async (zone: ShippingZone) => {
@@ -223,7 +217,9 @@ export default function AdminSettings() {
           </table>
         </div>
 
-        <form onSubmit={event => void addZone(event)} className="mt-5 grid gap-3 border-t border-slate-200 pt-5 dark:border-slate-800 sm:grid-cols-3">
+        <button className="a-btn a-btn-rose mt-5" onClick={() => { resetZoneForm(); setShowZone(true); }}><Plus size={16} />Add zone</button>
+        {showZone && <AdminEditor title={editingZoneId ? "Edit shipping zone" : "Add shipping zone"} size="medium" onClose={() => setShowZone(false)} submit="Save zone" onSave={addZone}>
+          <div className="editor-grid">
           <label><span className="a-label">Zone name *</span><input className="a-input" maxLength={120} value={zoneName} onChange={e => setZoneName(e.target.value)} placeholder="e.g. North America" required /></label>
           <label><span className="a-label">Country codes (comma-separated)</span><input className="a-input font-mono" value={zoneCountries} onChange={e => setZoneCountries(e.target.value)} placeholder="US, CA" /></label>
           <label><span className="a-label">Delivery estimate</span><input className="a-input" maxLength={200} value={zoneEstimate} onChange={e => setZoneEstimate(e.target.value)} placeholder="7–14 business days" /></label>
@@ -234,18 +230,8 @@ export default function AdminSettings() {
             <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300"><input type="checkbox" checked={zoneServiceable} onChange={e => setZoneServiceable(e.target.checked)} />Serviceable</label>
             <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300"><input type="checkbox" checked={zoneDefault} onChange={e => setZoneDefault(e.target.checked)} />Set as default zone</label>
           </div>
-          <div className="flex items-center justify-end gap-2 sm:text-right">
-            {editingZoneId > 0 && (
-              <button type="button" className="a-btn a-btn-outline" onClick={resetZoneForm} disabled={zoneBusy}>
-                <X size={14} />Cancel
-              </button>
-            )}
-            <button type="submit" className="a-btn a-btn-primary" disabled={zoneBusy}>
-              {editingZoneId > 0 ? <Save size={14} /> : <Plus size={14} />}
-              {editingZoneId > 0 ? "Update zone" : "Add zone"}
-            </button>
           </div>
-        </form>
+        </AdminEditor>}
       </div>
 
       {/* Operational Status */}

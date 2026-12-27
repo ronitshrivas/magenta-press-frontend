@@ -3,34 +3,42 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
-import { formatMoney } from "@/lib/commerce";
-import { imageUrl } from "@/lib/image-url";
+import { formatProductPrice, formatMoney } from "@/lib/commerce";
+import { coverIndex, coverUrl } from "@/lib/image-url";
 import { useStore } from "@/components/StoreProvider";
 import type { ProductSummary } from "@/types";
+
+
+const formats = { ebook: "E-book", physical_book: "Paperback", audiobook: "Audiobook", digital: "Digital", dvd: "DVD", cd: "CD", usb: "USB" };
+
+export const bookFormat = (book: ProductSummary) => formats[book.type] ?? book.type;
+export const displayTitle = (book: ProductSummary) => book.title.replace(/ (?:- (English|Punjabi)|\(English\)|- A Novel by Sri M)$/i, "");
+
+export function BookCover({ product, priority }: { product: ProductSummary; priority?: boolean }) {
+  return <span className={"cover art" + coverIndex(product)}>
+    <Image src={coverUrl(product)} alt="" draggable={false} fill sizes="(max-width: 720px) 35vw, 280px" priority={priority} />
+  </span>;
+}
 
 export function ProductCard({ product, priority = false }: { product: ProductSummary; priority?: boolean }) {
   const { addToCart, toggleWishlist, wishlist } = useStore();
   const saved = wishlist.includes(product.id);
-  return <article className="product-cell group">
-    <Link href={`/${product.slug}`} className="product-image-wrap" aria-label={`View ${product.title}`}>
-      <Image src={imageUrl(product.image)} alt={`${product.title} cover`} fill sizes="(max-width: 767px) 45vw, (max-width: 1100px) 30vw, 22vw" priority={priority} />
-      {product.availability !== "available" && <span className="badge absolute left-3 top-3 bg-paper">Unavailable</span>}
+  const tint = coverIndex(product) >= 0 ? coverIndex(product) : (Number(product.id) % 7 || 0);
+  return <div className="press book-tile"><article className="card">
+    <Link href={"/" + product.slug} className={"art bg" + tint} aria-label={"View " + product.title}>
+      <BookCover product={product} priority={priority} />
+      {product.availability !== "available" && <span className="badge absolute bottom-2 left-2 bg-paper">Unavailable</span>}
     </Link>
-    <div className="flex min-h-[112px] flex-col">
-      <p className="product-meta mb-1">{product.language}</p>
-      <h3 className="product-title"><Link href={`/${product.slug}`}>{product.title}</Link></h3>
-      <p className="product-meta mt-2">By {product.author}</p>
+    <button className={"ibtn wish" + (saved ? " on" : "")} onClick={() => toggleWishlist(product.id)}
+      aria-label={(saved ? "Remove from wishlist, " : "Save to wishlist, ") + product.title} aria-pressed={saved}><Heart size={18} /></button>
+    <p className="cap">{product.language}<span>·</span>{bookFormat(product)}</p>
+    <h3><Link href={"/" + product.slug}>{displayTitle(product)}</Link></h3>
+    <p className="by">{product.author}</p>
+    <div className="spread">
+      <strong>{formatProductPrice(product)}
+        {product.mrp != null && product.mrp * 100 > product.priceMinor && <del className="ml-2 text-xs muted">{formatMoney(Math.round(product.mrp * 100), product.currency)}</del>}
+      </strong>
+      <button className="ibtn tinybag" onClick={() => addToCart(product)} disabled={product.availability !== "available"} aria-label={"Add " + product.title + " to cart"}><ShoppingBag size={18} /></button>
     </div>
-    <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
-      <span className="price">{formatMoney(product.priceMinor, product.currency)}</span>
-      <div className="flex items-center">
-        <button className="icon-button" onClick={() => toggleWishlist(product.id)} aria-label={saved ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`} aria-pressed={saved}>
-          <Heart size={18} fill={saved ? "currentColor" : "none"} />
-        </button>
-        <button className="icon-button" onClick={() => addToCart(product)} disabled={product.availability !== "available"} aria-label={`Add ${product.title} to cart`}>
-          <ShoppingBag size={18} />
-        </button>
-      </div>
-    </div>
-  </article>;
+  </article></div>;
 }
