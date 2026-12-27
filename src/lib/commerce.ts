@@ -1,4 +1,4 @@
-import type { CartLine, OrderStatus, Product, ProductSummary, ShippingSettings } from "@/types";
+import type { CartLine, OrderStatus, PagedResult, Product, ProductSummary, ShippingSettings } from "@/types";
 
 export const formatMoney = (minor: number, currency = "INR") => {
   const code = (currency || "INR").toUpperCase();
@@ -18,6 +18,32 @@ export const formatMoney = (minor: number, currency = "INR") => {
 export function usdMinor(product: ProductSummary) {
   const cents = product.priceMinorUsd ?? (product.priceUsd == null ? null : Math.round(product.priceUsd * 100));
   return cents != null && Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
+}
+
+// Public catalogue responses expose price/priceMinor in the requested currency.
+// Admin records can also include both currencies explicitly.
+export function withUsdPrice<T extends ProductSummary>(book: T, source?: ProductSummary): T {
+  if (!source || book.id !== source.id || usdMinor(book) != null) return book;
+  const cents = usdMinor(source) ?? (source.currency === "USD" ? source.priceMinor : null);
+  if (cents == null || !Number.isSafeInteger(cents) || cents < 0) return book;
+  return { ...book, priceUsd: cents / 100, priceMinorUsd: cents };
+}
+
+export async function loadPricedCatalogue(
+  fetchPage: (path: string) => Promise<PagedResult<ProductSummary>>,
+  fallback: ProductSummary[] = []
+) {
+  async function collect(currency: "INR" | "USD") {
+    const books: ProductSummary[] = [];
+    for (let page = 1; ; page++) {
+      const result = await fetchPage(`books?page=${page}&pageSize=100&currency=${currency}`);
+      books.push(...result.items);
+      if (!result.hasNext || !result.items.length) return books;
+    }
+  }
+  const [books, dollars] = await Promise.all([collect("INR"), collect("USD").catch(() => fallback)]);
+  const byId = new Map(dollars.map(book => [book.id, book]));
+  return books.map(book => withUsdPrice(book, byId.get(book.id)));
 }
 
 // Always start with the original catalogue record so switching back restores INR and MRP.

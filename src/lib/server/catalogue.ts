@@ -4,7 +4,7 @@ import rawProducts from "../../../research/data/products.json";
 import rawCategories from "../../../research/data/categories.json";
 import rawPages from "../../../research/data/pages.json";
 import type { Category, CmsSettings, ContentPage, NewsPost, NewsPostSummary, PagedResult, Product, ProductSummary } from "@/types";
-import { toSummary } from "@/lib/commerce";
+import { loadPricedCatalogue, toSummary } from "@/lib/commerce";
 import { backendPublicFetch } from "@/lib/server/backend";
 import { defaultCms } from "@/lib/defaults";
 
@@ -18,17 +18,6 @@ function warn(scope: string, error: unknown) {
   console.warn(`[catalogue] ${scope}: falling back to bundled data (${error instanceof Error ? error.message : "unavailable"})`);
 }
 
-async function fetchAllSummaries(): Promise<ProductSummary[]> {
-  const collected: ProductSummary[] = [];
-  let page = 1;
-  for (;;) {
-    const result = await backendPublicFetch<PagedResult<ProductSummary>>(`books?page=${page}&pageSize=100`);
-    collected.push(...result.items);
-    if (!result.hasNext) return collected;
-    page += 1;
-  }
-}
-
 export async function getProducts(): Promise<Product[]> {
   // The public API exposes full records per slug; the list endpoint serves summaries.
   // Bundled data carries the complete records for build-time generation and fallback.
@@ -37,7 +26,7 @@ export async function getProducts(): Promise<Product[]> {
 
 export async function getProductSummaries(): Promise<ProductSummary[]> {
   try {
-    return await fetchAllSummaries();
+    return await loadPricedCatalogue(path => backendPublicFetch<PagedResult<ProductSummary>>(path));
   } catch (error) {
     warn("summaries", error);
     return (await getProducts()).map(toSummary);

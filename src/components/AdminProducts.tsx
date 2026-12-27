@@ -7,7 +7,7 @@ import { Pencil, Plus, Search, Trash2, Upload, ImageIcon } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
-import { formatMoney, searchProducts, toSummary, usdMinor } from "@/lib/commerce";
+import { formatMoney, searchProducts, toSummary, usdMinor, withUsdPrice } from "@/lib/commerce";
 import { imageUrl, coverUrl } from "@/lib/image-url";
 import type { Availability, PagedResult, Product, ProductStatus, ProductSummary, ProductType } from "@/types";
 
@@ -43,7 +43,10 @@ export function AdminProducts() {
 
   const listing = useMemo(() => {
     const merged = new Map<string, ProductSummary>();
-    for (const product of fullProducts.values()) if (!deletedIds.includes(product.id)) merged.set(product.id, toSummary(product));
+    const published = new Map(products.map(book => [book.id, book]));
+    for (const product of fullProducts.values()) {
+      if (!deletedIds.includes(product.id)) merged.set(product.id, withUsdPrice(toSummary(product), published.get(product.id)));
+    }
     for (const product of products) if (!deletedIds.includes(product.id) && !merged.has(product.id)) merged.set(product.id, product);
     return [...merged.values()];
   }, [fullProducts, products, deletedIds]);
@@ -51,12 +54,13 @@ export function AdminProducts() {
 
   const edit = async (id?: string) => {
     if (!id) { setEditing(blankProduct(categories[0]?.slug || "books")); return; }
+    const published = products.find(book => book.id === id);
     const cached = fullProducts.get(id);
-    if (cached) { setEditing(cached); return; }
+    if (cached) { setEditing(withUsdPrice(cached, published)); return; }
     try {
       const full = await api.get<Product>(`admin/products/${encodeURIComponent(id)}`);
       setFullProducts(current => new Map(current).set(id, full));
-      setEditing(full);
+      setEditing(withUsdPrice(full, published));
     } catch (error) {
       notify(error instanceof Error ? error.message : "The full product record could not be loaded.", "error");
     }

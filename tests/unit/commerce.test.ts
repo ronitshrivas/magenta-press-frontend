@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { storefrontPrice, formatProductPrice, calculateShipping, canTransitionOrder, cartSubtotal, filterProducts, formatMoney, isServiceablePincode, validQuantity } from "@/lib/commerce";
+import { loadPricedCatalogue, storefrontPrice, formatProductPrice, calculateShipping, canTransitionOrder, cartSubtotal, filterProducts, formatMoney, isServiceablePincode, validQuantity } from "@/lib/commerce";
 import type { CartLine, ProductSummary, ShippingSettings } from "@/types";
 
 const shipping: ShippingSettings = { baseRateMinor: 9000, freeShippingThresholdMinor: null, serviceablePincodes: [], deliveryEstimate: "", previewAcceptAnySixDigitPin: true };
 const product: ProductSummary = { id: "1", slug: "book", title: "A Book", author: "Author", shortDescription: "Test book description", language: "English", image: "/book.webp", price: 100, priceMinor: 10000, currency: "INR", availability: "available", stock: null, trackInventory: false, category: "books", series: "Series", featured: false, type: "physical_book", status: "published" };
 const line: CartLine = { bookId: "1", quantity: 2, title: "A Book", author: "Author", type: "physical_book", slug: "book", image: "/book.webp", priceMinor: 10000, currency: "INR", language: "English", availability: "available", lineTotalMinor: 20000 };
 describe("commerce invariants", () => {
+  it("matches separate currency responses by ID without converting INR", async () => {
+    const second = { ...product, id: "2" };
+    const books = await loadPricedCatalogue(async path => ({
+      items: path.includes("currency=USD")
+        ? [{ ...second, currency: "USD", price: 55, priceMinor: 5500 }, { ...product, currency: "USD", price: 50, priceMinor: 5000 }]
+        : [product, second],
+      page: 1, pageSize: 100, totalItems: 2, totalPages: 1, hasPrevious: false, hasNext: false
+    }));
+    expect(books.map(book => formatProductPrice(storefrontPrice(book, "USD")))).toEqual(["$50", "$55"]);
+    expect(books[0].priceMinor).toBe(10000);
+  });
   it("uses independently entered prices, retaining the original INR amount and MRP", () => {
     const book = { ...product, priceUsd: 17.35, priceMinorUsd: 1735, mrp: 120 };
     const usd = storefrontPrice(book, "USD");

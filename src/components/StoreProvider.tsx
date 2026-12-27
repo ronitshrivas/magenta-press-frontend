@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { calculateShipping, cartSubtotal, storefrontPrice, toSummary, hasPrice } from "@/lib/commerce";
+import { calculateShipping, cartSubtotal, storefrontPrice, toSummary, hasPrice, loadPricedCatalogue, withUsdPrice } from "@/lib/commerce";
 import { defaultShipping } from "@/lib/defaults";
 import { api, ApiError } from "@/lib/api";
 import type {
@@ -114,12 +114,7 @@ export function StoreProvider({
     if (!refreshPrices) return;
     let active = true;
     async function refresh() {
-      const books: ProductSummary[] = [];
-      for (let page = 1; active; page++) {
-        const result = await api.get<PagedResult<ProductSummary>>(`books?page=${page}&pageSize=100`);
-        books.push(...result.items);
-        if (!result.hasNext || !result.items.length) break;
-      }
+      const books = await loadPricedCatalogue(path => api.get<PagedResult<ProductSummary>>(path), initialProducts);
       if (active && books.length) setProducts(current => current === initialProducts ? books : current);
     }
     void refresh().catch(() => { /* Keep the server-rendered catalogue when offline. */ });
@@ -437,7 +432,7 @@ export function StoreProvider({
       digitalStoragePath: product.digitalStoragePath ?? null,
     };
     const saved = await api.put<Product>(`admin/products/${encodeURIComponent(product.id)}`, payload);
-    const summary = toSummary(saved);
+    const summary = withUsdPrice(toSummary(saved), product);
     setProducts(current => current.some(item => item.id === saved.id)
       ? current.map(item => item.id === saved.id ? summary : item)
       : [summary, ...current]);
