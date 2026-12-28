@@ -30,7 +30,7 @@ const MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024;
 // Rate limiting (per server instance): sensitive endpoints get a sliding-window cap per client IP.
 // Horizontal scaling should move this to a shared store; the backend remains the final authority.
 const RATE_LIMITS: { match: (path: string, method: string) => boolean; limit: number; windowMs: number }[] = [
-  { match: (p, m) => m === "POST" && (p === "auth/login" || p === "auth/register"), limit: 10, windowMs: 5 * 60_000 },
+  { match: (p, m) => m === "POST" && (p === "auth/login" || p === "auth/register" || p === "auth/google"), limit: 10, windowMs: 5 * 60_000 },
   { match: (p, m) => m === "POST" && p === "auth/forgot-password", limit: 5, windowMs: 15 * 60_000 },
   { match: (p, m) => m === "POST" && p === "auth/reset-password", limit: 10, windowMs: 15 * 60_000 },
   { match: (p, m) => m === "POST" && p === "auth/request-otp", limit: 5, windowMs: 10 * 60_000 },
@@ -170,7 +170,7 @@ async function handler(request: NextRequest, { params }: { params: Promise<{ pat
   const body = MUTATION_METHODS.has(method) ? await request.arrayBuffer() : undefined;
 
   // ---- Session endpoints: tokens are stored in httpOnly cookies, never exposed to JS. ----
-  if (path === "auth/login" || path === "auth/register") {
+  if (path === "auth/login" || path === "auth/register" || path === "auth/google") {
     let upstream: Response;
     try {
       upstream = await forward(path, request, undefined, body);

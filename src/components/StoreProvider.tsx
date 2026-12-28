@@ -39,6 +39,7 @@ interface StoreValue {
   notify: (message: string, tone?: Notice["tone"]) => void;
   dismissNotice: (id: number) => void;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: (idToken: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   updateProfile: (input: { displayName?: string; phone?: string }) => Promise<UserProfile>;
   logout: () => Promise<void>;
@@ -216,6 +217,14 @@ export function StoreProvider({
 
   const signIn = async (email: string, password: string) => {
     const result = await api.post<{ user: UserProfile }>("auth/login", { email, password });
+    setUser(result.user);
+    await mergeGuestState();
+    await loadAccount();
+    if (result.user.capabilities.includes("customers")) await refreshAdminEnquiries().catch(() => undefined);
+  };
+
+  const signInWithGoogle = async (idToken: string) => {
+    const result = await api.post<{ user: UserProfile }>("auth/google", { idToken });
     setUser(result.user);
     await mergeGuestState();
     await loadAccount();
@@ -546,7 +555,7 @@ export function StoreProvider({
     cart: pricedCart, wishlist, orders, addresses, products, catalogue, categories, pageOverrides, cms, shipping, enquiries, notices,
     currency, setCurrency,
     cartCount: cart.reduce((sum, item) => sum + item.quantity, 0), subtotalMinor, shippingMinor, totalMinor,
-    notify, dismissNotice, signIn, register, updateProfile, logout,
+    notify, dismissNotice, signIn, signInWithGoogle, register, updateProfile, logout,
     addToCart, updateQuantity, removeFromCart, toggleWishlist, saveAddress, removeAddress,
     checkout, refreshOrders, requestOrderAction, refreshAdminEnquiries,
     saveProduct, deleteProduct, saveCategory, deleteCategory, moveCategory, updateOrder, adjustInventory,

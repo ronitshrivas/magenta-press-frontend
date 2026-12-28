@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,6 +17,8 @@ import type { OtpVerifiedResponse } from "@/types";
 
 const REGISTER_OTP_PURPOSE = "register";
 const OTP_RESEND_SECONDS = 60;
+let initializedGoogleClientId: string | undefined;
+let googleCredentialHandler: ((credential: string) => Promise<void>) | undefined;
 
 const makeSchema = (isRegister: boolean) =>
   z.object({
@@ -43,6 +46,18 @@ const makeSchema = (isRegister: boolean) =>
 
 type Values = z.infer<ReturnType<typeof makeSchema>>;
 
+type GoogleIdentity = {
+  accounts: {
+    id: {
+      initialize: (options: {
+        client_id: string;
+        callback: (response: { credential?: string }) => void;
+      }) => void;
+      renderButton: (parent: HTMLElement, options: Record<string, string | number>) => void;
+    };
+  };
+};
+
 type AuthFormProps = {
   mode: "login" | "register";
   next?: string;
@@ -69,6 +84,7 @@ function PasswordField({
   autoComplete,
   registration,
   error,
+  action,
 }: {
   label: string;
   id: string;
@@ -76,12 +92,16 @@ function PasswordField({
   autoComplete: "new-password" | "current-password";
   registration: UseFormRegisterReturn;
   error?: string;
+  action?: React.ReactNode;
 }) {
   const [visible, setVisible] = useState(false);
 
   return (
     <div className="mp-auth-field">
-      <label className="mp-auth-label" htmlFor={id}>{label}</label>
+      <div className="mp-auth-field-heading">
+        <label className="mp-auth-label" htmlFor={id}>{label}</label>
+        {action}
+      </div>
       <div className="mp-auth-password-wrap">
         <input
           {...registration}
@@ -117,11 +137,15 @@ export function AuthForm({
   next = "/account",
   forgotPasswordHref,
 }: AuthFormProps) {
-  const { signIn, register: createAccount, user } = useStore();
+  const { signIn, signInWithGoogle, register: createAccount, user } = useStore();
   const router = useRouter();
   const id = useId();
   const [busy, setBusy] = useState(false);
+  const [googleReady, setGoogleReady] = useState(false);
   const [formError, setFormError] = useState("");
+  const googleButton = useRef<HTMLDivElement>(null);
+  const googleBusy = useRef(false);
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const [otpStep, setOtpStep] = useState(false);
   const [pendingValues, setPendingValues] = useState<{ name: string; email: string; password: string } | null>(null);
   const [otpCode, setOtpCode] = useState("");
@@ -143,6 +167,57 @@ export function AuthForm({
 
   const destination = getDestination(next);
   const switchHref = `${isRegister ? "/login" : "/register"}?next=${encodeURIComponent(destination)}`;
+
+  useEffect(() => {
+    if (!googleReady || !googleClientId || !googleButton.current) return;
+    const google = (window as Window & { google?: GoogleIdentity }).google;
+    if (!google) return;
+    const handleCredential = async (credential: string) => {
+      if (googleBusy.current) return;
+      googleBusy.current = true;
+      setBusy(true);
+      setFormError("");
+      try {
+        await signInWithGoogle(credential);
+        router.push(destination);
+        router.refresh();
+      } catch (error) {
+        setFormError(error instanceof Error ? error.message : "Google sign-in could not be completed.");
+      } finally {
+        googleBusy.current = false;
+        setBusy(false);
+      }
+    };
+    googleCredentialHandler = handleCredential;
+    if (initializedGoogleClientId !== googleClientId) {
+      google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: ({ credential }) => {
+          if (credential) void googleCredentialHandler?.(credential);
+        },
+      });
+      initializedGoogleClientId = googleClientId;
+    }
+    const renderGoogleButton = () => {
+      if (!googleButton.current) return;
+      googleButton.current.replaceChildren();
+      google.accounts.id.renderButton(googleButton.current, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        logo_alignment: "left",
+        width: Math.min(400, Math.max(200, googleButton.current.clientWidth)),
+      });
+    };
+    renderGoogleButton();
+    window.addEventListener("resize", renderGoogleButton);
+    return () => {
+      window.removeEventListener("resize", renderGoogleButton);
+      if (googleCredentialHandler === handleCredential) googleCredentialHandler = undefined;
+    };
+  }, [googleClientId, googleReady, signInWithGoogle, router, destination]);
 
   const requestSignupOtp = async (email: string) => {
     await api.post("auth/request-otp", { email, purpose: REGISTER_OTP_PURPOSE });
@@ -361,6 +436,9 @@ export function AuthForm({
                   autoComplete={isRegister ? "new-password" : "current-password"}
                   registration={register("password")}
                   error={errors.password?.message}
+                  action={!isRegister && forgotPasswordHref
+                    ? <Link href={forgotPasswordHref} className="link mp-auth-forgot">Forgot password?</Link>
+                    : undefined}
                 />
 
                 {isRegister && (
@@ -380,11 +458,24 @@ export function AuthForm({
                 </button>
               </form>
 
+              {googleClientId && <>
+                <Script
+                  src="https://accounts.google.com/gsi/client"
+                  strategy="afterInteractive"
+                  onReady={() => setGoogleReady(true)}
+                  onError={() => setFormError("Google sign-in could not be loaded. Please try again.")}
+                />
+                <div className="mp-auth-divider" aria-label="or">
+                  <span aria-hidden="true" />
+                  <span>or</span>
+                  <span aria-hidden="true" />
+                </div>
+                <div ref={googleButton} className="mp-google-signin" aria-label="Continue with Google" />
+              </>}
+
               <div className="spread auth-links">
                 <Link href={switchHref} className="link">{isRegister ? "Sign in instead" : "Create an account"}</Link>
-                {!isRegister && forgotPasswordHref
-                  ? <Link href={forgotPasswordHref} className="btn small">Forgot password?</Link>
-                  : <Link href="/page/contact-us" className="btn small">Contact support</Link>}
+                {isRegister && <Link href="/page/contact-us" className="btn small">Contact support</Link>}
               </div>
             </>
           )}

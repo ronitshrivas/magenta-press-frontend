@@ -72,6 +72,14 @@ export function LivingCollectionHero({ products }: { products: ProductSummary[] 
     return () => { active = false; };
   }, [slug, preview]);
 
+  useEffect(() => {
+    if (open || count < 2) return;
+    const interval = window.setInterval(() => {
+      setSlide(current => (current + 1) % count);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [count, open]);
+
   const description = preview?.description?.trim() || book?.shortDescription?.trim() || "";
   const pages = useMemo(() => descriptionPages(description), [description]);
   if (!book) return null;

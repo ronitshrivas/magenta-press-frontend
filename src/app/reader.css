@@ -4,9 +4,14 @@
 .auth-duo>div {min-width:0}
 .auth-heading {margin-bottom:22px}
 .press .auth-heading p:last-child {color:var(--muted);font-size:17px;line-height:1.68;margin-top:13px;overflow-wrap:anywhere}
-.reader-auth form,.reader-auth .auth-links {max-width:442px}
+.reader-auth form,.reader-auth .auth-links,.reader-auth .mp-google-signin {width:100%;max-width:442px}
+.reader-auth .mp-google-signin {display:flex;justify-content:center;min-height:40px}
+.mp-auth-divider {display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:442px;margin:12px 0;color:#796f64;font-size:12px;font-weight:600;line-height:1}
+.mp-auth-divider span:first-child,.mp-auth-divider span:last-child {height:1px;width:48px;background:#d0c6b6}
+.mp-auth-forgot {font-size:13px;white-space:nowrap}
 .mp-auth-form {display:grid;gap:16px}
 .mp-auth-field {display:grid;gap:7px}
+.mp-auth-field-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
 .mp-auth-label,.bag-summary label {font-size:13px;font-weight:600}
 .mp-auth-password-wrap {position:relative}
 .press .mp-auth-password-input {padding-right:48px}
@@ -15,7 +20,8 @@
 .press .reader-auth input:focus,.press .bag-summary input:focus {outline:none;border-color:var(--wine);box-shadow:0 0 0 3px var(--pink)}
 .press .reader-auth input[aria-label^="Digit"] {padding:0;text-align:center}
 .mp-auth-primary {width:100%;max-width:442px}
-.auth-links {margin-top:16px;flex-wrap:wrap}
+.auth-links {margin-top:16px;flex-wrap:nowrap}
+.auth-links>* {flex:0 0 auto;white-space:nowrap}
 .auth-collage {position:relative;aspect-ratio:1.25}
 .auth-collage .cover {width:42%;position:absolute;left:0;top:2%;transform:rotate(-10deg)}
 .auth-collage .cover:nth-child(2) {left:56%;transform:rotate(10deg)}
@@ -27,7 +33,10 @@
   .reader-auth .land {opacity:.3}
   .press .reader-auth input {font-size:16px}
   .reader-auth {min-height:calc(100svh - var(--head))}
+  .reader-auth .mp-google-signin {min-height:48px;margin:4px auto 0;padding:4px 10px}
+  .reader-auth .mp-auth-divider {margin:14px auto 10px}
 }
+@media(max-width:420px){.auth-links{flex-wrap:wrap}}
 
 /* Shopping bag and full cart */
 body:has(.bag-drawer[open]) {overflow:hidden}

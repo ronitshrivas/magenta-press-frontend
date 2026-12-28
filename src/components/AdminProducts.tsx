@@ -211,6 +211,7 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
     await onSave({
       ...product, title: product.title.trim(), author: product.author.trim(), language: product.language.trim(),
       currency: "INR", priceUsd: dollars, priceMinorUsd: Math.round(dollars * 100),
+      backImage: product.backImage?.trim() || "/images/placeholder.jpg",
       slug, priceMinor: Math.round(amount * 100), price: amount, categoryPath: [product.category],
       searchText: [product.title,product.author,product.language,product.series,product.isbn10,product.isbn13,product.sku].filter(Boolean).join(" ").toLowerCase(),
       images: [product.image, ...(product.images ?? []).filter(image => image !== initial.image && image !== product.image)]
@@ -279,6 +280,7 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
           const front = side === "front";
           const name = front ? "Front cover" : "Back cover";
           const url = (front ? product.image : product.backImage) || "";
+          const previewUrl = url || (!front ? "/images/placeholder.jpg" : "");
           const valid = front ? validImage : validBackImage;
           const ref = front ? fileInput : backFileInput;
           const change = (path: string) => {
@@ -288,7 +290,7 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
           };
           return <div className="editor-cover" key={side}>
             <strong>{name}</strong>
-            {url && valid ? <Image src={imageUrl(url)} alt={name + " preview"} width={94} height={138} unoptimized />
+            {previewUrl && valid ? <Image src={imageUrl(previewUrl)} alt={name + " preview"} width={94} height={138} unoptimized />
               : <span className="editor-placeholder"><ImageIcon size={25} /></span>}
             <input hidden ref={ref} type="file" accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={event => void uploadImage(event.target.files?.[0],side)} />
