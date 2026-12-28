@@ -145,7 +145,7 @@ export function AuthForm({
   const [formError, setFormError] = useState("");
   const googleButton = useRef<HTMLDivElement>(null);
   const googleBusy = useRef(false);
-  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
   const [otpStep, setOtpStep] = useState(false);
   const [pendingValues, setPendingValues] = useState<{ name: string; email: string; password: string } | null>(null);
   const [otpCode, setOtpCode] = useState("");
@@ -182,7 +182,10 @@ export function AuthForm({
         router.push(destination);
         router.refresh();
       } catch (error) {
-        setFormError(error instanceof Error ? error.message : "Google sign-in could not be completed.");
+        const message = error instanceof Error ? error.message : "Google sign-in could not be completed.";
+        setFormError(message === "Google Sign-In is not configured."
+          ? "Google sign-in is temporarily unavailable. Please continue with email."
+          : message);
       } finally {
         googleBusy.current = false;
         setBusy(false);
@@ -198,17 +201,35 @@ export function AuthForm({
       });
       initializedGoogleClientId = googleClientId;
     }
-    googleButton.current.replaceChildren();
-    google.accounts.id.renderButton(googleButton.current, {
-      type: "icon",
-      theme: "outline",
-      size: "large",
-      shape: "square",
-    });
     return () => {
       if (googleCredentialHandler === handleCredential) googleCredentialHandler = undefined;
     };
-  }, [googleClientId, googleReady, signInWithGoogle, router, destination]);
+  }, [googleClientId, googleReady, signInWithGoogle, router, destination, otpStep]);
+
+  useEffect(() => {
+    const container = googleButton.current;
+    const google = (window as Window & { google?: GoogleIdentity }).google;
+    if (!googleReady || !googleClientId || !container || !google || otpStep) return;
+
+    // Google renders a fixed-width iframe. Recreate it only when its available width changes.
+    let renderedWidth = 0;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = Math.min(400, Math.floor(entry.contentRect.width));
+      if (width <= 0 || width === renderedWidth) return;
+      renderedWidth = width;
+      container.replaceChildren();
+      google.accounts.id.renderButton(container, {
+        type: "standard",
+        text: "continue_with",
+        theme: "outline",
+        size: "large",
+        shape: "rectangular",
+        width,
+      });
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [googleClientId, googleReady, otpStep]);
 
   const requestSignupOtp = async (email: string) => {
     await api.post("auth/request-otp", { email, purpose: REGISTER_OTP_PURPOSE });
