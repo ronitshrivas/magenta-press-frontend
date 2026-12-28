@@ -198,23 +198,14 @@ export function AuthForm({
       });
       initializedGoogleClientId = googleClientId;
     }
-    const renderGoogleButton = () => {
-      if (!googleButton.current) return;
-      googleButton.current.replaceChildren();
-      google.accounts.id.renderButton(googleButton.current, {
-        type: "standard",
-        theme: "outline",
-        size: "large",
-        text: "continue_with",
-        shape: "rectangular",
-        logo_alignment: "left",
-        width: Math.min(400, Math.max(200, googleButton.current.clientWidth)),
-      });
-    };
-    renderGoogleButton();
-    window.addEventListener("resize", renderGoogleButton);
+    googleButton.current.replaceChildren();
+    google.accounts.id.renderButton(googleButton.current, {
+      type: "icon",
+      theme: "outline",
+      size: "large",
+      shape: "square",
+    });
     return () => {
-      window.removeEventListener("resize", renderGoogleButton);
       if (googleCredentialHandler === handleCredential) googleCredentialHandler = undefined;
     };
   }, [googleClientId, googleReady, signInWithGoogle, router, destination]);
