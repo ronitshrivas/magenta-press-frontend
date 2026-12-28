@@ -6,6 +6,10 @@
 .press .auth-heading p:last-child {color:var(--muted);font-size:17px;line-height:1.68;margin-top:13px;overflow-wrap:anywhere}
 .reader-auth form,.reader-auth .auth-links,.reader-auth .mp-google-signin {width:100%;max-width:442px}
 .reader-auth .mp-google-signin {display:flex;align-items:center;justify-content:center;min-height:48px;min-width:0}
+/* Keep the personalized frame large enough for Google's 40px button and
+   the 10px horizontal / 2px vertical gutters on the live widget. */
+.mp-google-signin > div {flex:none;width:min(100%,400px)}
+.mp-google-signin iframe[style*="display: block"] {min-width:calc(100% + 20px);min-height:44px}
 .mp-auth-divider {display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:442px;margin:12px 0;color:#796f64;font-size:12px;font-weight:600;line-height:1}
 .mp-auth-divider span:first-child,.mp-auth-divider span:last-child {height:1px;width:48px;background:#d0c6b6}
 .mp-auth-forgot {font-size:13px;white-space:nowrap}
