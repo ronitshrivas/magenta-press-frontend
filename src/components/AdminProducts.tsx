@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { AdminEditor } from "./AdminEditor";
+import { TermAutocomplete, type TermOption } from "./TermAutocomplete";
 import { Pencil, Plus, Search, Trash2, Upload, ImageIcon } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
 import { formatMoney, searchProducts, toSummary, usdMinor, withUsdPrice } from "@/lib/commerce";
 import { imageUrl, coverUrl } from "@/lib/image-url";
-import type { Availability, PagedResult, Product, ProductStatus, ProductSummary, ProductType } from "@/types";
+import type { Availability, Language, PagedResult, Product, ProductStatus, ProductSummary, ProductType, SeriesDto } from "@/types";
 
 export function AdminProducts() {
   const { catalogue: products, categories, capabilities, saveProduct, deleteProduct, notify } = useStore();
@@ -17,7 +18,22 @@ export function AdminProducts() {
   const [editing, setEditing] = useState<Product>();
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [fullProducts, setFullProducts] = useState<Map<string, Product>>(new Map());
+  const [languages, setLanguages] = useState<TermOption[]>([]);
+  const [seriesList, setSeriesList] = useState<TermOption[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const loadTerms = useCallback(async () => {
+    const [langRes, seriesRes] = await Promise.allSettled([
+      api.get<Language[]>("admin/languages").catch(() => api.get<Language[]>("languages")),
+      api.get<SeriesDto[]>("admin/series").catch(() => api.get<SeriesDto[]>("series")),
+    ]);
+    if (langRes.status === "fulfilled" && Array.isArray(langRes.value)) {
+      setLanguages(langRes.value.map(item => ({ name: item.name, productCount: item.productCount })));
+    }
+    if (seriesRes.status === "fulfilled" && Array.isArray(seriesRes.value)) {
+      setSeriesList(seriesRes.value.map(item => ({ name: item.name, code: item.code, productCount: item.productCount })));
+    }
+  }, []);
 
   const load = useCallback(async () => {
     if (!capabilities.includes("products")) { setLoading(false); return; }
@@ -39,7 +55,49 @@ export function AdminProducts() {
     }
   }, [capabilities, notify]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); void loadTerms(); }, [load, loadTerms]);
+
+  const mergedLanguages = useMemo<TermOption[]>(() => {
+    const byName = new Map<string, TermOption>();
+    for (const item of languages) if (item.name?.trim()) byName.set(item.name.trim().toLowerCase(), item);
+    for (const item of [...products, ...fullProducts.values()]) {
+      const name = item.language?.trim();
+      if (name && !byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), { name });
+    }
+    return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [languages, products, fullProducts]);
+
+  const mergedSeries = useMemo<TermOption[]>(() => {
+    const byName = new Map<string, TermOption>();
+    for (const item of seriesList) if (item.name?.trim()) byName.set(item.name.trim().toLowerCase(), item);
+    for (const item of [...products, ...fullProducts.values()]) {
+      const name = item.series?.trim();
+      if (name && !byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), { name });
+    }
+    return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [seriesList, products, fullProducts]);
+
+  const createLanguage = async (name: string) => {
+    try {
+      const created = await api.post<Language>("admin/languages", { name, code: null });
+      const nextName = created?.name || name;
+      setLanguages(current => [...current.filter(item => item.name.toLowerCase() !== nextName.toLowerCase()), { name: nextName, productCount: created?.productCount ?? 0 }]);
+      notify(`Language “${nextName}” added`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not add language", "error");
+    }
+  };
+
+  const createSeries = async (name: string, code?: string) => {
+    try {
+      const created = await api.post<SeriesDto>("admin/series", { name, code: code?.trim() || null });
+      const nextName = created?.name || name;
+      setSeriesList(current => [...current.filter(item => item.name.toLowerCase() !== nextName.toLowerCase()), { name: nextName, code: created?.code ?? code ?? null, productCount: created?.productCount ?? 0 }]);
+      notify(`Series “${nextName}” added`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not add series", "error");
+    }
+  };
 
   const listing = useMemo(() => {
     const merged = new Map<string, ProductSummary>();
@@ -132,7 +190,23 @@ export function AdminProducts() {
         {!visible.length && !loading && <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">No products match your search.</p>}
       </div>
 
-      {editing && <ProductEditor product={editing} categories={categories.map(category => ({ id: category.slug, name: category.name }))} onClose={() => setEditing(undefined)} onSave={async product => { await saveProduct(product); setFullProducts(current => new Map(current).set(product.id, product)); setEditing(undefined); }} />}
+      {editing && (
+        <ProductEditor
+          product={editing}
+          categories={categories.map(category => ({ id: category.slug, name: category.name }))}
+          languageOptions={mergedLanguages}
+          seriesOptions={mergedSeries}
+          onCreateLanguage={createLanguage}
+          onCreateSeries={createSeries}
+          onClose={() => setEditing(undefined)}
+          onSave={async product => {
+            await saveProduct(product);
+            setFullProducts(current => new Map(current).set(product.id, product));
+            setEditing(undefined);
+            void loadTerms();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -160,7 +234,25 @@ async function optimizeCoverImage(file: File): Promise<File> {
   }
 }
 
-function ProductEditor({ product: initial, categories, onClose, onSave }: { product: Product; categories: { id: string; name: string }[]; onClose: () => void; onSave: (product: Product) => Promise<void> }) {
+function ProductEditor({
+  product: initial,
+  categories,
+  languageOptions,
+  seriesOptions,
+  onCreateLanguage,
+  onCreateSeries,
+  onClose,
+  onSave,
+}: {
+  product: Product;
+  categories: { id: string; name: string }[];
+  languageOptions: TermOption[];
+  seriesOptions: TermOption[];
+  onCreateLanguage: (name: string) => Promise<void>;
+  onCreateSeries: (name: string, code?: string) => Promise<void>;
+  onClose: () => void;
+  onSave: (product: Product) => Promise<void>;
+}) {
   const [product, setProduct] = useState(initial);
   const cents = usdMinor(initial);
   const [priceUsd, setPriceUsd] = useState(cents == null ? "" : String(cents / 100));
@@ -223,11 +315,28 @@ function ProductEditor({ product: initial, categories, onClose, onSave }: { prod
     {tab === 0 && <div className="editor-grid">
         <div className="editor-full"><AdminInput label="Book title" value={product.title} onChange={value => set("title", value)} /></div>
         <AdminInput label="Author" value={product.author} onChange={value => set("author", value)} />
-        <AdminInput label="Language" value={product.language} onChange={value => set("language", value)} />
+        <TermAutocomplete
+          label="Language"
+          value={product.language}
+          options={languageOptions}
+          placeholder="Start typing a language…"
+          onChange={value => set("language", value)}
+          onCreate={onCreateLanguage}
+        />
         <label className="min-w-0"><span className="a-label">Category</span><select className="a-input" value={product.category} onChange={event => set("category", event.target.value)}>{!categories.some(c => c.id === product.category) && <option value={product.category}>{product.category === "books" ? "Books" : product.category || "Uncategorised"}</option>}{categories.map(category => <option value={category.id} key={category.id}>{category.name}</option>)}</select></label>
         <label className="min-w-0"><span className="a-label">Format</span><select className="a-input" value={product.type} onChange={event => set("type", event.target.value as ProductType)}>{["physical_book", "ebook", "audiobook", "dvd", "cd", "usb", "digital"].map(type => <option value={type} key={type}>{type === "physical_book" ? "Physical book" : type === "ebook" ? "Digital book" : type.toUpperCase()}</option>)}</select></label>
         <AdminInput label="ISBN-13" value={product.isbn13 || ""} onChange={value => set("isbn13", value || null)} />
-        <AdminInput label="Series" value={product.series} onChange={value => set("series", value)} />
+        <TermAutocomplete
+          label="Series"
+          value={product.series}
+          options={seriesOptions}
+          placeholder="Start typing a series…"
+          onChange={value => set("series", value)}
+          onSelect={option => {
+            if (option.code) set("seriesCode", option.code);
+          }}
+          onCreate={name => onCreateSeries(name, product.seriesCode)}
+        />
         <label className="min-w-0"><span className="a-label">Publication</span><select className="a-input" value={product.status ?? "published"} onChange={event => set("status", event.target.value as ProductStatus)}><option value="draft">Draft</option><option value="published">Published</option></select></label>
         <label className="editor-option"><input type="checkbox" checked={product.featured} onChange={event => set("featured",event.target.checked)} />Feature on the homepage</label>
         <details className="editor-panel editor-full">

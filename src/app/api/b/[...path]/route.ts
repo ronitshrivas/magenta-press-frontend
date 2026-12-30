@@ -9,17 +9,19 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ALLOWED_PREFIXES = [
-  "auth/", "books", "categories", "languages", "content/", "news", "newsletter/", "enquiries",
-  "cart", "wishlist", "account/", "checkout", "orders", "downloads/", "admin/", "payments/config",
+  "auth/", "books", "categories", "languages", "series", "content/", "news", "newsletter/", "enquiries",
+  "cart", "wishlist", "account/", "checkout", "orders", "downloads/", "admin/",
+  "payments/config", "payments/ccavenue/initiate/",
   "products/", "adjustment-payments", "visits"
 ];
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // Routes reachable without a session; everything else requires a valid access token.
-// Note: payments/razorpay/webhook is called directly by the gateway against the backend
-// and is intentionally NOT proxied here; only public payments/config is exposed.
+// Note: payment callbacks/webhooks (payments/ccavenue/callback and payments/razorpay/webhook)
+// are called directly by the gateway against the backend and are intentionally NOT proxied here.
+// payments/ccavenue/initiate/{orderId} strictly requires an authenticated session.
 const PUBLIC_PREFIXES = [
   "auth/forgot-password", "auth/reset-password", "auth/request-otp", "auth/verify-otp",
-  "books", "categories", "languages", "content/", "news", "newsletter/", "enquiries",
+  "books", "categories", "languages", "series", "content/", "newsletter/", "enquiries",
   "payments/config", "adjustment-payments", "visits"
 ];
 const CLIENT_HEADER = "x-mp-client";
@@ -40,8 +42,11 @@ const RATE_LIMITS: { match: (path: string, method: string) => boolean; limit: nu
   { match: (p, m) => m === "POST" && p === "enquiries", limit: 5, windowMs: 15 * 60_000 },
   { match: (p, m) => m === "POST" && p === "newsletter/subscribe", limit: 5, windowMs: 15 * 60_000 },
   { match: (p, m) => m === "POST" && p === "adjustment-payments", limit: 10, windowMs: 5 * 60_000 },
+  { match: (p, m) => m === "GET" && /^payments\/ccavenue\/initiate\/[^/]+$/.test(p), limit: 20, windowMs: 5 * 60_000 },
   { match: (p, m) => m === "POST" && /^products\/[^/]+\/comments$/.test(p), limit: 10, windowMs: 5 * 60_000 },
   { match: (p, m) => m === "POST" && /^products\/[^/]+\/likes\/toggle$/.test(p), limit: 30, windowMs: 60_000 },
+  { match: (p, m) => m === "POST" && /^news\/[^/]+\/comments$/.test(p), limit: 10, windowMs: 5 * 60_000 },
+  { match: (p, m) => m === "POST" && /^news\/[^/]+\/likes\/toggle$/.test(p), limit: 30, windowMs: 60_000 },
   { match: (p, m) => m === "POST" && p === "visits", limit: 60, windowMs: 60_000 },
 ];
 const buckets = new Map<string, number[]>();
@@ -96,6 +101,7 @@ function isSameOrigin(request: NextRequest): boolean {
 
 function isPublicRequest(path: string, method: string): boolean {
   if (method === "GET" && /^products\/[^/]+\/(likes|comments)$/.test(path)) return true;
+  if (method === "GET" && (path === "news" || /^news\/[^/]+(\/(likes|comments))?$/.test(path))) return true;
   return PUBLIC_PREFIXES.some(prefix => path === prefix || path.startsWith(prefix));
 }
 
