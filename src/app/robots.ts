@@ -1,2 +1,28 @@
 import type { MetadataRoute } from "next";
-export default function robots(): MetadataRoute.Robots { const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"; return { rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/account", "/checkout", "/cart", "/api"] }], sitemap: `${base}/sitemap.xml`, host: base }; }
+import { SITE_URL, absoluteUrl } from "@/lib/seo";
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: [
+          "/admin",
+          "/account",
+          "/checkout",
+          "/cart",
+          "/api/b",
+          "/login",
+          "/register",
+          "/forgot-password",
+          "/reset-password",
+          "/adjustment-payment",
+          "/newsletter/unsubscribe",
+        ],
+      },
+    ],
+    sitemap: absoluteUrl("/sitemap.xml", SITE_URL),
+    host: SITE_URL,
+  };
+}

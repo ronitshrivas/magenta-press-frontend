@@ -1,11 +1,34 @@
 import type { Metadata } from "next";
 import { NewsFeed } from "@/components/NewsFeed";
+import { DEFAULT_OG_IMAGE, DEFAULT_SEO_KEYWORDS, SITE_NAME, absoluteUrl, mergeKeywords } from "@/lib/seo";
 import { getNewsPosts } from "@/lib/server/catalogue";
 
 export const dynamic = "force-dynamic";
+
+const newsDescription = "Dispatches, new book releases, events, reflections, and essays from MagentaPress and Sri M.";
+
 export const metadata: Metadata = {
   title: "News & Stories",
-  description: "Dispatches, new releases, events, and essays from MagentaPress.",
+  description: newsDescription,
+  keywords: mergeKeywords(
+    ["MagentaPress news", "Sri M events", "book launches", "spiritual essays", "The Satsang Foundation updates"],
+    DEFAULT_SEO_KEYWORDS
+  ),
+  alternates: { canonical: "/news" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: "News & Stories | MagentaPress",
+    description: newsDescription,
+    url: absoluteUrl("/news"),
+    images: [{ url: absoluteUrl(DEFAULT_OG_IMAGE), alt: "MagentaPress News & Stories" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "News & Stories | MagentaPress",
+    description: newsDescription,
+    images: [absoluteUrl(DEFAULT_OG_IMAGE)],
+  },
   robots: { index: true, follow: true },
 };
 

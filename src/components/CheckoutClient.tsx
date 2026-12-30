@@ -166,7 +166,13 @@ export function CheckoutClient() {
             disabled={isSubmitting || redirectingPayment || quoteLoading || (currency === "USD" && !quote)}
           >
             {isSubmitting || redirectingPayment ? <BookLoader size="sm" label={redirectingPayment ? "Redirecting to CCAvenue" : "Placing order"} /> : <LockKeyhole size={16} />}
-            {redirectingPayment ? "Redirecting to CCAvenue…" : isSubmitting ? "Creating order…" : ccAvenueEnabled ? "Pay securely with CCAvenue" : "Place order"}
+            {redirectingPayment
+              ? "Redirecting to CCAvenue…"
+              : isSubmitting
+                ? "Creating order…"
+                : ccAvenueEnabled
+                  ? "Pay securely with CCAvenue"
+                  : "Place order"}
           </button>
         </form>
       </div>

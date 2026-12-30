@@ -2,29 +2,28 @@
 
 import { useState } from "react";
 import { Check, Share2 } from "lucide-react";
+import { shareWithImage } from "@/lib/share";
 
 export function NewsShareButton({
   title,
+  text,
+  image,
   url,
   variant = "button",
 }: {
   title: string;
+  text?: string;
+  image?: string | null;
   url?: string;
   variant?: "button" | "subtle";
 }) {
   const [copied, setCopied] = useState(false);
 
   const share = async () => {
-    const shareUrl = url ? new URL(url, window.location.origin).toString() : window.location.href;
-    try {
-      if (navigator.share) await navigator.share({ title, url: shareUrl });
-      else {
-        await navigator.clipboard.writeText(shareUrl);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      /* The reader dismissed the native share sheet. */
+    const result = await shareWithImage({ title, text, image, url });
+    if (result === "copied") {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     }
   };
 

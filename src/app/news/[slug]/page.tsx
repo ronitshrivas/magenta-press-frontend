@@ -5,7 +5,17 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Clock } from "lucide-react";
 import { NewsCover } from "@/components/NewsCover";
 import { NewsEngagement } from "@/components/NewsEngagement";
 import { NewsShareButton } from "@/components/NewsShareButton";
+import { imageUrl } from "@/lib/image-url";
 import { estimateReadTime, formatNewsDate, splitParagraphs } from "@/lib/news";
+import {
+  DEFAULT_OG_IMAGE,
+  DEFAULT_SEO_KEYWORDS,
+  SITE_NAME,
+  absoluteUrl,
+  mergeKeywords,
+  safeJsonLd,
+  truncateDescription,
+} from "@/lib/seo";
 import { getNewsPost, getNewsPosts } from "@/lib/server/catalogue";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +27,43 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const post = await getNewsPost(slug);
-  return post
-    ? { title: post.title, description: post.excerpt || undefined }
-    : { title: "Story not found" };
+  if (!post) return { title: "Story not found", robots: { index: false, follow: false } };
+
+  const shareImage = absoluteUrl(post.coverImage || DEFAULT_OG_IMAGE);
+  const canonicalPath = `/news/${post.slug}`;
+  const description = truncateDescription(
+    post.excerpt || post.body || `${post.title} — a story from MagentaPress.`
+  );
+  const keywords = mergeKeywords(
+    [post.title, post.author, ...post.tags, "MagentaPress news", "MagentaPress blog"],
+    DEFAULT_SEO_KEYWORDS
+  );
+
+  return {
+    title: post.title,
+    description,
+    keywords,
+    authors: post.author ? [{ name: post.author }] : undefined,
+    alternates: { canonical: canonicalPath },
+    openGraph: {
+      type: "article",
+      siteName: SITE_NAME,
+      title: post.title,
+      description,
+      url: absoluteUrl(canonicalPath),
+      publishedTime: post.publishedAt || post.createdAt || undefined,
+      modifiedTime: post.updatedAt || undefined,
+      authors: post.author ? [post.author] : undefined,
+      tags: post.tags.length ? post.tags : undefined,
+      images: [{ url: shareImage, alt: post.title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: post.title,
+      description,
+      images: [shareImage],
+    },
+  };
 }
 
 export default async function NewsArticlePage({
@@ -37,9 +81,45 @@ export default async function NewsArticlePage({
   const paragraphs = splitParagraphs(post.body);
   const readTime = estimateReadTime(`${post.excerpt || ""} ${post.body || ""}`);
   const related = (recentResult?.items ?? []).filter(item => item.slug !== post.slug).slice(0, 3);
+  const shareImageSrc = post.coverImage ? imageUrl(post.coverImage) : DEFAULT_OG_IMAGE;
+  const articleUrl = absoluteUrl(`/news/${post.slug}`);
+
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "NewsArticle",
+      headline: post.title,
+      description: truncateDescription(post.excerpt || post.body, 200) || undefined,
+      image: [absoluteUrl(post.coverImage || DEFAULT_OG_IMAGE)],
+      datePublished: post.publishedAt || post.createdAt || undefined,
+      dateModified: post.updatedAt || post.publishedAt || undefined,
+      author: { "@type": "Person", name: post.author || SITE_NAME },
+      publisher: {
+        "@type": "Organization",
+        name: SITE_NAME,
+        logo: { "@type": "ImageObject", url: absoluteUrl("/assets/logos/magentapress-logo.png") },
+      },
+      mainEntityOfPage: articleUrl,
+      keywords: post.tags.length ? post.tags.join(", ") : undefined,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
+        { "@type": "ListItem", position: 2, name: "News", item: absoluteUrl("/news") },
+        { "@type": "ListItem", position: 3, name: post.title, item: articleUrl },
+      ],
+    },
+  ];
 
   return (
     <main className="shell pb-16 pt-8 md:pb-24 md:pt-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
+      />
+
       {/* Top breadcrumb & quick share */}
       <div className="mx-auto flex max-w-[960px] items-center justify-between gap-4 border-b border-line pb-5">
         <Link
@@ -49,7 +129,12 @@ export default async function NewsArticlePage({
           <ArrowLeft size={14} />
           <span>All stories</span>
         </Link>
-        <NewsShareButton title={post.title} variant="subtle" />
+        <NewsShareButton
+          title={post.title}
+          text={truncateDescription(post.excerpt || post.body, 140)}
+          image={shareImageSrc}
+          variant="subtle"
+        />
       </div>
 
       <article className="mt-9 md:mt-12">
@@ -129,12 +214,16 @@ export default async function NewsArticlePage({
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
             <div className="flex flex-wrap items-center gap-2">
               {post.tags.map(tag => (
-                <span key={tag} className="eyebrow text-[10px] muted">
+                <span key={tag} className="eyebrow muted">
                   #{tag}
                 </span>
               ))}
             </div>
-            <NewsShareButton title={post.title} />
+            <NewsShareButton
+              title={post.title}
+              text={truncateDescription(post.excerpt || post.body, 140)}
+              image={shareImageSrc}
+            />
           </div>
 
           <NewsEngagement

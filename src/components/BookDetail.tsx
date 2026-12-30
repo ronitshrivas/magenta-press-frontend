@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { BOOK_DEPTH, BOOK_HEIGHT, BOOK_WIDTH, SPINE_COLORS, pageTexture, shadowTexture, spineTexture } from "@/components/bookTextures";
 import type { Product, ProductSummary } from "@/types";
 import { imageUrl, coverUrl } from "@/lib/image-url";
+import { shareWithImage } from "@/lib/share";
 
 type BookDetailSceneProps = {
   product: ProductSummary;
@@ -342,21 +343,18 @@ function BookDetailContent({
   }
 
   async function shareBook() {
-    const url = window.location.href;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: product.title, text: `Discover ${product.title}`, url });
-        return;
-      }
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        setShareCopied(true);
-        window.setTimeout(() => setShareCopied(false), 2000);
-      } else {
-        window.prompt("Copy the link to this book", url);
-      }
-    } catch {
-      // A dismissed native share sheet does not need an error message.
+    const text = product.author
+      ? `Discover ${product.title} by ${product.author} on MagentaPress`
+      : `Discover ${product.title} on MagentaPress`;
+    const result = await shareWithImage({
+      title: product.title,
+      text,
+      url: window.location.href,
+      image: coverUrl(product),
+    });
+    if (result === "copied") {
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2000);
     }
   }
 
