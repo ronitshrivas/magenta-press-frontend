@@ -3,20 +3,28 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, PackageCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, LockKeyhole, PackageCheck } from "lucide-react";
 import { DownloadButton } from "@/components/DownloadButton";
 import { BookLoader } from "@/components/BookLoader";
 import { useStore } from "@/components/StoreProvider";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/commerce";
-import type { OrderSummaryDto, OutstandingPaymentDto } from "@/types";
+import { detectPaymentReturnState, isCcAvenueActive, startOrderPayment } from "@/lib/payments";
+import type { OrderSummaryDto, OutstandingPaymentDto, PaymentConfig } from "@/types";
 
 export function OrderDetailClient() {
   const { id } = useParams<{ id: string }>();
-  const created = useSearchParams().get("created") === "1";
+  const searchParams = useSearchParams();
+  const created = searchParams.get("created") === "1";
+  const paymentReturn = detectPaymentReturnState({
+    payment: searchParams.get("payment"),
+    status: searchParams.get("status"),
+  });
   const { orders, requestOrderAction, refreshOrders, notify } = useStore();
   const [summary, setSummary] = useState<OrderSummaryDto | null>(null);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(null);
   const [paying, setPaying] = useState(false);
+  const [initiatingGateway, setInitiatingGateway] = useState(false);
   const [paymentResult, setPaymentResult] = useState<OutstandingPaymentDto | null>(null);
 
   const loadSummary = useCallback(async () => {
@@ -32,6 +40,7 @@ export function OrderDetailClient() {
   useEffect(() => {
     void refreshOrders();
     void loadSummary();
+    api.get<PaymentConfig>("payments/config").then(setPaymentConfig).catch(() => setPaymentConfig(null));
   }, [refreshOrders, loadSummary]);
 
   const order = orders.find(item => item.id === id);
@@ -48,14 +57,29 @@ export function OrderDetailClient() {
   const currency = summary?.currency || order.currency || "INR";
   const canCancel = ["payment_pending", "confirmed", "processing"].includes(order.status) && !order.cancellationStatus;
   const canReturn = order.status === "delivered" && !order.returnStatus;
+  const needsInitialPayment = order.status === "payment_pending" && order.paymentStatus !== "succeeded";
+  const ccAvenueEnabled = isCcAvenueActive(paymentConfig);
+
+  const payOrderNow = async () => {
+    setInitiatingGateway(true);
+    try {
+      await startOrderPayment(order.id, paymentConfig);
+    } catch (error) {
+      setInitiatingGateway(false);
+      notify(error instanceof Error ? error.message : "Could not connect to CCAvenue. Please try again.", "error");
+    }
+  };
 
   const payOutstanding = async () => {
     setPaying(true);
     try {
       const result = await api.post<OutstandingPaymentDto>(`orders/${encodeURIComponent(order.id)}/pay-outstanding`);
       setPaymentResult(result);
-      if (result.settled) notify("Outstanding balance settled.");
-      else notify(`Payment initiated (${result.provider}).`, "info");
+      if (result.settled) {
+        notify("Outstanding balance settled.");
+      } else {
+        notify(`Payment initiated (${result.provider}).`, "info");
+      }
       await Promise.all([refreshOrders(), loadSummary()]);
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not initiate outstanding payment.", "error");
@@ -70,13 +94,45 @@ export function OrderDetailClient() {
         <ArrowLeft size={15} />All orders
       </Link>
 
-      {created && (
+      {paymentReturn && (
+        <div
+          className={`mb-7 border bg-surface p-5 ${
+            paymentReturn.kind === "success"
+              ? "border-[var(--success)]"
+              : paymentReturn.kind === "failed"
+                ? "border-[var(--error)]"
+                : "border-action"
+          }`}
+          role={paymentReturn.kind === "failed" ? "alert" : "status"}
+        >
+          <p className={`font-medium ${
+            paymentReturn.kind === "success"
+              ? "text-[var(--success)]"
+              : paymentReturn.kind === "failed"
+                ? "text-[var(--error)]"
+                : "text-action"
+          }`}>
+            {paymentReturn.kind === "success"
+              ? "Payment submitted"
+              : paymentReturn.kind === "aborted"
+                ? "Payment cancelled"
+                : paymentReturn.kind === "failed"
+                  ? "Payment failed"
+                  : paymentReturn.kind === "retry"
+                    ? "Payment not started yet"
+                    : "Payment pending confirmation"}
+          </p>
+          <p className="mt-1 text-sm muted">{paymentReturn.message}</p>
+        </div>
+      )}
+
+      {created && !paymentReturn && (
         <div className="mb-7 border border-[var(--success)] bg-surface p-5" role="status">
           <p className="font-medium text-[var(--success)]">Order {order.id} was created.</p>
           <p className="mt-1 text-sm muted">
             {order.paymentStatus === "succeeded"
               ? "Payment is confirmed and the order is being prepared."
-              : "Payment is pending; the store will confirm it before fulfilment."}
+              : "Payment is pending; complete payment below so we can confirm and fulfil your order."}
           </p>
         </div>
       )}
@@ -111,6 +167,38 @@ export function OrderDetailClient() {
           </span>
         )}
       </div>
+
+      {/* Initial payment callout for unpaid orders */}
+      {needsInitialPayment && (
+        <div className="mt-6 border border-action bg-surface p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <LockKeyhole size={19} className="mt-0.5 shrink-0 text-action" />
+              <div>
+                <p className="font-medium text-ink">
+                  Payment pending: {formatMoney(summary?.revisedTotalMinor ?? order.totalMinor, currency)}
+                </p>
+                <p className="mt-1 text-sm muted">
+                  {ccAvenueEnabled
+                    ? "Complete your payment securely on CCAvenue. Your order will be confirmed automatically once CCAvenue reports success."
+                    : "Complete payment to confirm and begin fulfilment for this order."}
+                </p>
+              </div>
+            </div>
+            {ccAvenueEnabled && (
+              <button
+                type="button"
+                className="button button-primary shrink-0"
+                disabled={initiatingGateway}
+                onClick={() => void payOrderNow()}
+              >
+                {initiatingGateway ? <BookLoader size="sm" label="Redirecting to CCAvenue" /> : <CreditCard size={16} />}
+                {initiatingGateway ? "Redirecting…" : "Pay now with CCAvenue"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Outstanding payment callout */}
       {summary && summary.outstandingMinor > 0 && (

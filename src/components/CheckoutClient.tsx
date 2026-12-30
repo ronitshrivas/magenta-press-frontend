@@ -12,6 +12,7 @@ import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
 import { calculateShipping, formatMoney } from "@/lib/commerce";
 import { getCountryOptions, toCountryCode, toCountryName } from "@/lib/countries";
+import { isCcAvenueActive, startOrderPayment } from "@/lib/payments";
 import type { Address, PaymentConfig, Quote } from "@/types";
 import type { ReactElement } from "react";
 
@@ -41,6 +42,7 @@ export function CheckoutClient() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(null);
+  const [redirectingPayment, setRedirectingPayment] = useState(false);
   const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { fullName: "", phone: "", line1: "", line2: "", city: "", state: "", pincode: "", country: "India" } });
   const pincode = watch("pincode");
   const country = watch("country");
@@ -81,16 +83,39 @@ export function CheckoutClient() {
   const subtotal = subtotalMinor;
   const shippingCost = quote?.shippingMinor ?? (currency === "INR" ? calculateShipping(subtotal, shipping) : 0);
   const total = quote?.totalMinor ?? (subtotal + shippingCost);
+  const ccAvenueEnabled = isCcAvenueActive(paymentConfig);
   const submit = async (values: FormValues) => {
     const saved = addresses.find(address =>
       address.line1 === values.line1 && address.pincode === values.pincode && address.phone === values.phone);
+    let order: Awaited<ReturnType<typeof checkout>>;
     try {
-      const order = await checkout(saved && toCountryCode(saved.country) === countryCode
+      order = await checkout(saved && toCountryCode(saved.country) === countryCode
         ? { addressId: saved.id }
         : { address: { ...values, country: countryCode, isDefault: !addresses.length } as Omit<Address, "id"> });
-      router.push(`/account/orders/${order.id}?created=1`);
-      router.refresh();
-    } catch (error) { notify(error instanceof Error ? error.message : "Checkout could not be completed. Review the pending order before retrying.", "error"); }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Checkout could not be completed. Review the pending order before retrying.", "error");
+      return;
+    }
+
+    if (ccAvenueEnabled && order.paymentStatus !== "succeeded" && order.status === "payment_pending") {
+      setRedirectingPayment(true);
+      try {
+        await startOrderPayment(order.id, paymentConfig);
+        return;
+      } catch (error) {
+        setRedirectingPayment(false);
+        notify(
+          error instanceof Error ? error.message : "Could not start CCAvenue payment. Retry from your order page.",
+          "error"
+        );
+        router.push(`/account/orders/${order.id}?created=1&payment=retry`);
+        router.refresh();
+        return;
+      }
+    }
+
+    router.push(`/account/orders/${order.id}?created=1`);
+    router.refresh();
   };
   return <div className="shell section-space pt-10">
     <Link href="/cart" className="mb-7 inline-flex min-h-11 items-center gap-2 text-sm muted"><ArrowLeft size={15} />Back to cart</Link>
@@ -124,8 +149,9 @@ export function CheckoutClient() {
           <div className="mt-8 border border-line bg-surface p-5">
             <h2 className="font-medium">Payment</h2>
             <p className="mt-2 text-sm muted">
-              The server prices the order from the verified catalogue and confirms payment status in the order record.
-              {paymentConfig?.provider ? ` Active gateway: ${String(paymentConfig.provider)}.` : ""}
+              {ccAvenueEnabled
+                ? "After creating your order, you will be securely redirected to CCAvenue to pay using card, UPI, net banking, or wallet. Your order is confirmed only after CCAvenue verifies the payment with our server."
+                : "The server prices the order from the verified catalogue and confirms payment status in the order record."}
               {quote?.deliveryEstimate ? ` ${quote.deliveryEstimate}` : ""}
             </p>
             {quote && !quote.pincodeServiceable && (
@@ -135,7 +161,13 @@ export function CheckoutClient() {
             )}
           </div>
           {currency === "USD" && !quote && !quoteLoading && <p role="status">Waiting for a confirmed USD total. Check your delivery address or try again.</p>}
-          <button className="button button-primary mt-7 w-full sm:w-auto" disabled={isSubmitting || quoteLoading || (currency === "USD" && !quote)}>{isSubmitting ? <BookLoader size="sm" label="Placing order" /> : <LockKeyhole size={16} />}{isSubmitting ? "Placing order…" : "Place order"}</button>
+          <button
+            className="button button-primary mt-7 w-full sm:w-auto"
+            disabled={isSubmitting || redirectingPayment || quoteLoading || (currency === "USD" && !quote)}
+          >
+            {isSubmitting || redirectingPayment ? <BookLoader size="sm" label={redirectingPayment ? "Redirecting to CCAvenue" : "Placing order"} /> : <LockKeyhole size={16} />}
+            {redirectingPayment ? "Redirecting to CCAvenue…" : isSubmitting ? "Creating order…" : ccAvenueEnabled ? "Pay securely with CCAvenue" : "Place order"}
+          </button>
         </form>
       </div>
       <aside className="h-fit border border-line bg-surface p-6 lg:sticky lg:top-32"><h2 className="editorial-title text-3xl">Your order</h2><div className="mt-5 max-h-72 space-y-4 overflow-auto border-b border-line pb-5">{cart.map(line => <div key={line.bookId} className="flex justify-between gap-4 text-sm"><span><span className="block">{line.title}</span><span className="text-xs muted">Qty {line.quantity} · {line.language}</span></span><span className="shrink-0 price">{formatMoney(line.lineTotalMinor, currency)}</span></div>)}</div><dl className="mt-5 space-y-3 text-sm"><div className="flex justify-between"><dt className="muted">Subtotal</dt><dd className="price">{formatMoney(subtotal, currency)}</dd></div><div className="flex justify-between"><dt className="muted">Shipping</dt><dd className="price">{quoteLoading ? "Calculating…" : formatMoney(shippingCost, currency)}</dd></div></dl><div className="mt-5 flex items-end justify-between border-t border-line pt-5"><span>Total</span><strong className="editorial-title text-3xl font-medium">{formatMoney(total, currency)}</strong></div></aside>

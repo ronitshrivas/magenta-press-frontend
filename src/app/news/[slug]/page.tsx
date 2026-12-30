@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Clock } from "lucide-react";
 import { NewsCover } from "@/components/NewsCover";
-import { NewsEngagementNotice } from "@/components/NewsEngagementNotice";
+import { NewsEngagement } from "@/components/NewsEngagement";
 import { NewsShareButton } from "@/components/NewsShareButton";
 import { estimateReadTime, formatNewsDate, splitParagraphs } from "@/lib/news";
 import { getNewsPost, getNewsPosts } from "@/lib/server/catalogue";
@@ -137,7 +137,12 @@ export default async function NewsArticlePage({
             <NewsShareButton title={post.title} />
           </div>
 
-          <NewsEngagementNotice />
+          <NewsEngagement
+            slug={post.slug}
+            title={post.title}
+            initialLikeCount={post.likeCount ?? 0}
+            initialCommentCount={post.commentCount ?? 0}
+          />
         </footer>
       </article>
 

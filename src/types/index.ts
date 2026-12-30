@@ -71,6 +71,8 @@ export interface NewsPostSummary {
   tags: string[];
   status: ProductStatus;
   publishedAt: string | null;
+  likeCount?: number;
+  commentCount?: number;
 }
 
 export interface NewsPost extends NewsPostSummary {
@@ -279,8 +281,28 @@ export interface OtpVerifiedResponse {
 
 export interface PaymentConfig {
   provider?: string;
-  keyId?: string;
   enabled?: boolean;
+  currency?: string;
+  ccavenue?: {
+    initiatePath?: string;
+  };
+  [key: string]: unknown;
+}
+
+export interface CcAvenueInitiateResponse {
+  actionUrl?: string;
+  url?: string;
+  endpoint?: string;
+  paymentUrl?: string;
+  formAction?: string;
+  encRequest?: string;
+  enc_request?: string;
+  accessCode?: string;
+  access_code?: string;
+  fields?: Record<string, string>;
+  method?: string;
+  orderId?: string;
+  amount?: string | number;
   currency?: string;
   [key: string]: unknown;
 }
@@ -320,6 +342,28 @@ export interface Category {
 export interface Language {
   name: string;
   productCount: number;
+}
+
+export interface SeriesDto {
+  id: number;
+  name: string;
+  code?: string | null;
+  productCount: number;
+}
+
+export interface NewsLikeStatusDto {
+  newsId: string;
+  likeCount: number;
+  likedByMe: boolean;
+}
+
+export interface NewsCommentDto {
+  id: number;
+  newsId: string;
+  authorName: string;
+  body: string;
+  mine: boolean;
+  createdAt: string;
 }
 
 export interface ContentPage {

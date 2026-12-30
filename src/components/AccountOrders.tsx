@@ -23,7 +23,11 @@ export function AccountOrders({ orders }: { orders: Order[] }) {
           <strong>#{order.id}</strong>
           <small>{new Date(order.createdAt).toLocaleDateString("en-IN",{dateStyle:"medium"})} · {quantity} {quantity === 1 ? "item" : "items"}</small>
         </span>
-        <span className="order-status">{order.status.replaceAll("_"," ")}</span>
+        <span className="order-status">
+          {order.status === "payment_pending" && order.paymentStatus !== "succeeded"
+            ? "Pay now"
+            : order.status.replaceAll("_"," ")}
+        </span>
         <b>{formatMoney(order.totalMinor,order.currency)}</b><ChevronRight size={18} />
       </Link>;
     })}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Heart, MessageCircle, Search, X } from "lucide-react";
 import { NewsCover } from "@/components/NewsCover";
 import { collectTags, estimateReadTime, formatNewsDate } from "@/lib/news";
 import type { NewsPostSummary } from "@/types";
@@ -105,11 +105,10 @@ export function NewsFeed({
                   type="button"
                   onClick={() => setSelectedTag(tag)}
                   aria-pressed={active}
-                  className={`inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-[#701B3F] bg-[#701B3F] text-paper"
-                      : "border-line bg-transparent text-muted hover:border-ink/40 hover:text-ink"
-                  }`}
+                  className={`inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium transition-colors ${active
+                    ? "border-ink bg-ink text-paper"
+                    : "border-line bg-transparent text-muted hover:border-ink/40 hover:text-ink"
+                    }`}
                 >
                   {tag}
                 </button>
@@ -252,11 +251,25 @@ export function NewsFeed({
 
                       <div className="mt-auto flex items-center justify-between gap-2 border-t border-line/80 pt-3.5 text-xs muted">
                         <span className="truncate">{post.author || "MagentaPress"}</span>
-                        <ArrowUpRight
-                          size={15}
-                          className="shrink-0 text-action transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
+                        <span className="flex shrink-0 items-center gap-3">
+                          {(post.likeCount ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-1" aria-label={`${post.likeCount} likes`}>
+                              <Heart size={12} aria-hidden="true" />
+                              {post.likeCount}
+                            </span>
+                          )}
+                          {(post.commentCount ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-1" aria-label={`${post.commentCount} comments`}>
+                              <MessageCircle size={12} aria-hidden="true" />
+                              {post.commentCount}
+                            </span>
+                          )}
+                          <ArrowUpRight
+                            size={15}
+                            className="shrink-0 text-action transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </span>
                       </div>
                     </Link>
                   </article>
