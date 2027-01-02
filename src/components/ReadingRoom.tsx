@@ -167,6 +167,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const searchId = useId();
   const dialogTitleId = useId();
   const shelvesRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
   useEffect(() => {
@@ -199,6 +200,25 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const draftCount = useMemo(() => filtersOpen ? catalogueResults(base, query, draft, sort).length : filtered.length, [base, query, draft, sort, filtersOpen, filtered.length]);
   const hasResults = filtered.length > 0;
 
+  // Keep the last filter reachable even while the catalogue heading is visible.
+  useEffect(() => {
+    const layout = layoutRef.current;
+    if (shelfOnly || !layout) return;
+    const desktop = window.matchMedia("(min-width: 901px)");
+    const measure = () => {
+      if (!desktop.matches) return;
+      const top = Math.max(0, Math.ceil(layout.getBoundingClientRect().top));
+      layout.style.setProperty("--catalogue-top", `${top}px`);
+    };
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [shelfOnly]);
+
   // Re-observe when the catalogue swaps between empty and populated states.
   useEffect(() => {
     const node = shelvesRef.current;
@@ -227,9 +247,10 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     };
   }, [filtersOpen]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const totalPages = view === "spines" ? 1 : Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const visible = shelfOnly ? filtered.slice(0, 24) : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const visible = shelfOnly ? filtered.slice(0, 24) : view === "spines" ? filtered
+    : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const mobile = containerWidth > 0 && containerWidth < 650;
   const columns = useMemo(() => {
@@ -263,6 +284,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
 
   const syncUrl = (next: FilterChange) => {
     if (shelfOnly) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
     const params = new URLSearchParams();
     const merged = { q: query.trim(), language, availability, price, series, sort, ...next };
     if (merged.q) params.set("q", merged.q);
@@ -339,7 +361,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const closeFilters = () => filterDialogRef.current?.close();
   const handleFiltersClosed = () => {
     setFiltersOpen(false);
-    filterTriggerRef.current?.focus();
+    filterTriggerRef.current?.focus({ preventScroll: true });
   };
   const applyFilters = () => { updateFacets(draft); closeFilters(); };
   const changeView = (next: View) => {
@@ -374,7 +396,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
         </form>
       </div>
     </div>}
-    <div className={shelfOnly ? "rr-home-products" : "rr-catalogue-layout"}>
+    <div ref={layoutRef} className={shelfOnly ? "rr-home-products" : "rr-catalogue-layout"}>
     {!shelfOnly && <section className="rr-catalogue" aria-label="Book catalogue controls">
       <div className="rr-catalogue-panel">
         <div className="rr-catalogue-fields">
@@ -526,6 +548,17 @@ const CATALOGUE_CSS = `
 .rr-catalogue-heading + .rr-catalogue { margin-top: 0; }
 .rr-catalogue-layout { display: grid; grid-template-columns: minmax(190px, 224px) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; align-items: start; }
 .rr-catalogue-layout > .rr-catalogue { display: contents; }
+@media (min-width: 901px) {
+  .rr-catalogue-panel {
+    --sticky-top: calc(var(--header-height) + 12px);
+    position: sticky;
+    top: var(--sticky-top);
+    max-height: calc(100dvh - max(var(--sticky-top), var(--catalogue-top, 0px)) - 16px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+  }
+}
 .rr-catalogue-layout > .rr-catalogue > .rr-catalogue-panel { grid-column: 1; grid-row: 1 / span 2; padding: 16px; background: transparent; border: 0; border-right: 1px solid var(--rc-line); border-radius: 0; }
 .rr-catalogue-layout .rr-catalogue-fields { display: block; }
 .rr-catalogue-layout .rr-catalogue-facets { display: grid; grid-template-columns: 1fr; gap: 18px; }
