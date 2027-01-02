@@ -1,282 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import Image from "next/image";
+import { useId, useRef, useState } from "react";
+import { TurningBook, useBookRotation } from "./TurningBook";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, Check, ChevronDown, Heart, Minus, Plus, RotateCw, Share2, ShoppingBag } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { usdMinor, formatProductPrice, formatMoney } from "@/lib/commerce";
-import * as THREE from "three";
-import { BOOK_DEPTH, BOOK_HEIGHT, BOOK_WIDTH, SPINE_COLORS, pageTexture, shadowTexture, spineTexture } from "@/components/bookTextures";
 import type { Product, ProductSummary } from "@/types";
-import { imageUrl, coverUrl } from "@/lib/image-url";
+import { coverUrl } from "@/lib/image-url";
 import { shareWithImage } from "@/lib/share";
 
-type BookDetailSceneProps = {
-  product: ProductSummary;
-  opened: boolean;
-  reducedMotion: boolean;
-  onReady: () => void;
-  onUnavailable: () => void;
-};
-
-function BookDetailScene(props: BookDetailSceneProps) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const latest = useRef(props);
-  latest.current = props;
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    let disposed = false;
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
-    } catch {
-      props.onUnavailable();
-      return;
-    }
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-    renderer.setClearColor(0x000000, 0);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NoToneMapping;
-    renderer.domElement.setAttribute("aria-hidden", "true");
-    renderer.domElement.style.touchAction = "pan-y";
-    host.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
-    camera.position.set(0, 0.1, 9.6);
-    camera.lookAt(0, 0, 0);
-    scene.add(new THREE.HemisphereLight(0xfff7e9, 0x49362f, 1.5));
-    const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.6);
-    keyLight.position.set(-3, 5, 7);
-    scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0xdca2b4, 0.65);
-    rimLight.position.set(5, 1, -3);
-    scene.add(rimLight);
-
-    const shadowMap = shadowTexture();
-    const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.5, 2.6),
-      new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, opacity: 0.8 })
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(0.4, -1.42, -0.6);
-    scene.add(shadow);
-
-    const product = props.product;
-    const index = Number(product.id.replace(/\D/g, "") || "0");
-    const root = new THREE.Group();
-    const cloth = SPINE_COLORS[index % SPINE_COLORS.length];
-    const paperMaterial = new THREE.MeshStandardMaterial({ color: 0xeee5d7, roughness: 0.94 });
-    const edgeMaterial = new THREE.MeshStandardMaterial({ color: 0xd8cec0, roughness: 1 });
-    const backMaterial = new THREE.MeshStandardMaterial({ color: cloth, roughness: 0.78 });
-    const backCoverMaterial = new THREE.MeshBasicMaterial({ color: cloth, toneMapped: false });
-    root.add(new THREE.Mesh(
-      new THREE.BoxGeometry(BOOK_WIDTH - 0.07, BOOK_HEIGHT - 0.07, BOOK_DEPTH),
-      [edgeMaterial, edgeMaterial, paperMaterial, paperMaterial, paperMaterial, paperMaterial]
-    ));
-
-    const back = new THREE.Mesh(
-      new THREE.BoxGeometry(BOOK_WIDTH, BOOK_HEIGHT, 0.045),
-      [backMaterial, backMaterial, backMaterial, backMaterial, backMaterial, backCoverMaterial]
-    );
-    back.position.z = -BOOK_DEPTH / 2 - 0.027;
-    root.add(back);
-
-    const spine = new THREE.Mesh(
-      new THREE.BoxGeometry(0.065, BOOK_HEIGHT, BOOK_DEPTH + 0.07),
-      [backMaterial, new THREE.MeshStandardMaterial({ map: spineTexture(product, cloth), roughness: 0.8 }), backMaterial, backMaterial, backMaterial, backMaterial]
-    );
-    spine.position.x = -BOOK_WIDTH / 2 + 0.015;
-    root.add(spine);
-
-    const leftPage = new THREE.MeshBasicMaterial({ map: pageTexture(product, index, "title"), side: THREE.FrontSide, toneMapped: false });
-    const rightPage = new THREE.MeshBasicMaterial({ map: pageTexture(product, index, "description"), side: THREE.FrontSide, toneMapped: false });
-    const rightReadingPage = new THREE.Mesh(new THREE.PlaneGeometry(BOOK_WIDTH - 0.1, BOOK_HEIGHT - 0.1), rightPage);
-    rightReadingPage.position.z = BOOK_DEPTH / 2 + 0.003;
-    root.add(rightReadingPage);
-
-    const hinge = new THREE.Group();
-    hinge.position.set(-BOOK_WIDTH / 2, 0, BOOK_DEPTH / 2 + 0.04);
-    const coverMaterial = new THREE.MeshBasicMaterial({ color: cloth, toneMapped: false });
-    const cover = new THREE.Mesh(
-      new THREE.BoxGeometry(BOOK_WIDTH, BOOK_HEIGHT, 0.05),
-      [backMaterial, backMaterial, backMaterial, backMaterial, coverMaterial, backMaterial]
-    );
-    cover.position.x = BOOK_WIDTH / 2;
-    hinge.add(cover);
-    const leftReadingPage = new THREE.Mesh(new THREE.PlaneGeometry(BOOK_WIDTH - 0.09, BOOK_HEIGHT - 0.09), leftPage);
-    leftReadingPage.position.set(BOOK_WIDTH / 2, 0, -0.03);
-    leftReadingPage.rotation.y = Math.PI;
-    hinge.add(leftReadingPage);
-    root.add(hinge);
-    scene.add(root);
-
-    const loader = new THREE.TextureLoader();
-    loader.load(coverUrl(product), texture => {
-      if (disposed) { texture.dispose(); return; }
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-      coverMaterial.map = texture;
-      coverMaterial.color.set(0xffffff);
-      coverMaterial.needsUpdate = true;
-      const applyBackCover = (backTexture: THREE.Texture, mirror: boolean) => {
-        if (disposed) { backTexture.dispose(); return; }
-        backTexture.colorSpace = THREE.SRGBColorSpace;
-        backTexture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-        if (mirror) {
-          backTexture.wrapS = THREE.RepeatWrapping;
-          backTexture.repeat.x = -1;
-          backTexture.offset.x = 1;
-        }
-        backCoverMaterial.map = backTexture;
-        backCoverMaterial.color.set(0xffffff);
-        backCoverMaterial.needsUpdate = true;
-      };
-      if (product.backImage) {
-        loader.load(imageUrl(product.backImage), backTexture => applyBackCover(backTexture, false));
-      } else {
-        applyBackCover(texture.clone(), true);
-      }
-    }, undefined, () => {
-      // The cloth-colored cover remains as a usable fallback if an image fails.
-    });
-
-    let mobile = false;
-    let stageAspect = 1;
-    const resize = () => {
-      const width = host.clientWidth;
-      const height = host.clientHeight;
-      if (!width || !height) return;
-      mobile = width < 560;
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      stageAspect = camera.aspect;
-      camera.position.z = mobile ? 7.6 : 8.5;
-      camera.updateProjectionMatrix();
-    };
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(host);
-    resize();
-
-    let dragRotation = 0;
-    let pointerDown: { id: number; x: number; y: number; lastX: number; dragged: boolean } | null = null;
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      pointerDown = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, dragged: false };
-      renderer.domElement.setPointerCapture(event.pointerId);
-      renderer.domElement.style.cursor = "grabbing";
-    };
-    const onPointerMove = (event: PointerEvent) => {
-      if (!pointerDown || pointerDown.id !== event.pointerId) return;
-      const totalX = event.clientX - pointerDown.x;
-      const totalY = event.clientY - pointerDown.y;
-      if (Math.abs(totalX) + Math.abs(totalY) > 7) pointerDown.dragged = true;
-      if (pointerDown.dragged && (event.pointerType === "mouse" || Math.abs(totalX) > Math.abs(totalY))) {
-        dragRotation += (event.clientX - pointerDown.lastX) * 0.012;
-      }
-      pointerDown.lastX = event.clientX;
-    };
-    const endPointer = (event: PointerEvent) => {
-      if (!pointerDown || pointerDown.id !== event.pointerId) return;
-      pointerDown = null;
-      renderer.domElement.style.cursor = "grab";
-      if (renderer.domElement.hasPointerCapture(event.pointerId)) renderer.domElement.releasePointerCapture(event.pointerId);
-    };
-    const onContextLost = (event: Event) => { event.preventDefault(); latest.current.onUnavailable(); };
-    renderer.domElement.style.cursor = "grab";
-    renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    renderer.domElement.addEventListener("pointermove", onPointerMove);
-    renderer.domElement.addEventListener("pointerup", endPointer);
-    renderer.domElement.addEventListener("pointercancel", endPointer);
-    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
-
-    let openAmount = 0;
-    let visible = true;
-    let frame: number | null = null;
-    let previousTime = performance.now();
-    const tick = (time: number) => {
-      frame = null;
-      if (disposed || !visible || document.hidden) return;
-      const delta = Math.min((time - previousTime) / 1000, 0.05);
-      previousTime = time;
-      const state = latest.current;
-      const ease = state.reducedMotion ? 1 : 1 - Math.exp(-delta * 6.5);
-      openAmount = THREE.MathUtils.lerp(openAmount, state.opened ? 1 : 0, ease);
-      hinge.rotation.y = -Math.PI * 0.955 * openAmount;
-
-      const canFloat = !state.reducedMotion;
-      const floatPhase = time * 0.00115;
-      const floatY = canFloat ? Math.sin(floatPhase) * 0.11 * (1 - openAmount * 0.6) : 0;
-      const floatRotation = canFloat ? Math.sin(floatPhase) * 0.12 * (1 - openAmount) : 0;
-      const swingPullback = Math.sin(openAmount * Math.PI) * (mobile ? 1.0 : 2.2);
-      const targetX = state.opened ? BOOK_WIDTH * 0.44 : 0;
-      const targetZ = (state.opened ? 0.55 : 0.3) - swingPullback;
-      root.position.x = THREE.MathUtils.lerp(root.position.x, targetX, ease);
-      root.position.y = THREE.MathUtils.lerp(root.position.y, (state.opened ? -0.06 : 0) + floatY, ease);
-      root.position.z = THREE.MathUtils.lerp(root.position.z, targetZ, ease);
-      const scale = THREE.MathUtils.lerp(root.scale.x, state.opened ? Math.min(mobile ? 0.86 : 0.96, stageAspect * 0.57) : Math.min(1.04, stageAspect * 0.9), ease);
-      root.scale.setScalar(scale);
-      root.rotation.y = THREE.MathUtils.lerp(root.rotation.y, (state.opened ? 0.06 : product.spineImage ? 0.34 : -0.24) + floatRotation + dragRotation, ease);
-      root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, state.opened ? -0.04 : -0.06, ease);
-      root.rotation.z = THREE.MathUtils.lerp(root.rotation.z, canFloat ? Math.sin(floatPhase) * 0.01 : 0, ease);
-      renderer.render(scene, camera);
-      frame = requestAnimationFrame(tick);
-    };
-    const syncPlayback = () => {
-      const shouldRun = visible && !document.hidden && !disposed;
-      if (shouldRun && frame === null) {
-        previousTime = performance.now();
-        frame = requestAnimationFrame(tick);
-      } else if (!shouldRun && frame !== null) {
-        cancelAnimationFrame(frame);
-        frame = null;
-      }
-    };
-    const intersectionObserver = new IntersectionObserver(entries => {
-      visible = entries[0]?.isIntersecting ?? true;
-      syncPlayback();
-    }, { rootMargin: "80px" });
-    intersectionObserver.observe(host);
-    document.addEventListener("visibilitychange", syncPlayback);
-    syncPlayback();
-    props.onReady();
-
-    return () => {
-      disposed = true;
-      if (frame !== null) cancelAnimationFrame(frame);
-      intersectionObserver.disconnect();
-      resizeObserver.disconnect();
-      document.removeEventListener("visibilitychange", syncPlayback);
-      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      renderer.domElement.removeEventListener("pointermove", onPointerMove);
-      renderer.domElement.removeEventListener("pointerup", endPointer);
-      renderer.domElement.removeEventListener("pointercancel", endPointer);
-      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
-      const textures = new Set<THREE.Texture>();
-      scene.traverse(object => {
-        if (!(object instanceof THREE.Mesh)) return;
-        object.geometry.dispose();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach(material => {
-          Object.values(material).forEach(value => { if (value instanceof THREE.Texture) textures.add(value); });
-          material.dispose();
-        });
-      });
-      textures.forEach(texture => texture.dispose());
-      shadowMap.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
-    };
-  }, [props.product]);
-
-  return <div ref={hostRef} className="book-detail-canvas" aria-hidden="true" />;
-}
-
-// Complete responsive page. The existing 3D renderer above remains self-contained.
 type BookDetailProps = {
   product: Product;
   formatLabel?: string;
@@ -295,12 +28,10 @@ function BookDetailContent({
 }: BookDetailProps) {
   const { addToCart, toggleWishlist, wishlist, currency, setCurrency } = useStore();
   const id = useId();
-  const stageRef = useRef<HTMLDivElement>(null);
+  const rotation = useBookRotation();
   const addingRef = useRef(false);
-  const [opened, setOpened] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(true);
+  const [spread, setSpread] = useState(0);
+  const opened = spread > 0;
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
   const [cartMessage, setCartMessage] = useState("");
@@ -315,14 +46,6 @@ function BookDetailContent({
   const meta = [formatLabel, product.language].filter(Boolean);
   const availabilityLabel =
     currency === "USD" && usdMinor(product) == null ? "USD unavailable" : inStock ? "In stock" : product.availability === "preorder" ? "Pre-order" : "Out of stock";
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   async function purchase() {
     if (!inStock || addingRef.current) return;
@@ -358,8 +81,6 @@ function BookDetailContent({
     }
   }
 
-  const previewAvailable = ready && !unavailable;
-
   return (
     <main className="mp-book-detail" aria-labelledby={`${id}-title`}>
       <style>{BOOK_DETAIL_CSS}</style>
@@ -372,35 +93,16 @@ function BookDetailContent({
 
         <div className="mp-bd-layout">
           <section className="mp-bd-visual" aria-label="Book preview">
-            <div className="mp-bd-stage" ref={stageRef}>
-              {!unavailable && (
-                <div className={`mp-bd-scene ${ready ? "is-ready" : ""}`}>
-                  <BookDetailScene
-                    product={product}
-                    opened={opened}
-                    reducedMotion={reducedMotion}
-                    onReady={() => setReady(true)}
-                    onUnavailable={() => { setUnavailable(true); setOpened(false); }}
-                  />
-                </div>
-              )}
-              {(!ready || unavailable) && (
-                <div className="mp-bd-fallback">
-                  <Image src={coverUrl(product)} alt={`Cover of ${product.title}`}
-                    fill sizes="(max-width: 767px) 180px, 300px" priority
-                    className="mp-bd-cover-image" />
-                </div>
-              )}
+            <div className={"press mp-bd-stage" + (opened ? " spread-open" : "")}>
+              <TurningBook book={product} preview={product} rotation={rotation} spread={spread} setSpread={setSpread} />
             </div>
-            {previewAvailable && (
-              <div className="mp-bd-preview-controls">
-                <div className="mp-bd-view-switch" role="group" aria-label="Book view">
-                  <button type="button" aria-pressed={!opened} onClick={() => setOpened(false)}>Cover</button>
-                  <button type="button" aria-pressed={opened} onClick={() => setOpened(true)}><BookOpen size={16} aria-hidden="true" /> Open book</button>
-                </div>
-                <span className="mp-bd-drag-hint"><RotateCw size={16} aria-hidden="true" /> Drag to rotate</span>
+            <div className="mp-bd-preview-controls">
+              <div className="mp-bd-view-switch" role="group" aria-label="Book view">
+                <button type="button" aria-pressed={!opened} onClick={() => { rotation.rotate(0); setSpread(0); }}>Cover</button>
+                <button type="button" aria-pressed={opened} onClick={() => { rotation.rotate(0); setSpread(1); }}><BookOpen size={16} aria-hidden="true" /> Open book</button>
               </div>
-            )}
+              <span className="mp-bd-drag-hint"><RotateCw size={16} aria-hidden="true" /> Drag to rotate</span>
+            </div>
           </section>
 
           <section className="mp-bd-info">
@@ -522,13 +224,11 @@ const BOOK_DETAIL_CSS = `
 .mp-bd-current { overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
 .mp-bd-layout { display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:start }
 .mp-bd-visual { min-width:0;position:sticky;top:16px;align-self:start }
-.mp-bd-stage { position:relative;display:grid;place-items:center;width:100%;height:clamp(250px,53vh,510px);isolation:isolate }
-.mp-bd-scene { position:absolute;inset:0;opacity:0 }
-.mp-bd-scene.is-ready { opacity:1 }
-.mp-bd-scene .book-detail-canvas { width:100%;height:100%;min-height:0;display:block }
-.mp-bd-scene canvas { display:block;width:100%!important;height:100%!important;max-width:100% }
-.mp-bd-fallback { position:relative;height:82%;width:min(68%,300px);filter:drop-shadow(8px 12px 10px #42332625) }
-.mp-bd-cover-image { object-fit:contain;object-position:center }
+.mp-bd-stage { position:relative;width:100%;height:clamp(320px,58svh,555px);container-type:size;isolation:isolate;touch-action:pan-y }
+.mp-bd-stage.press .volume.pos0 { width:min(61cqh,68cqw);transition:width .65s ease,transform .68s ease;touch-action:pan-y }
+.mp-bd-stage.press.spread-open .volume.pos0 { width:min(60cqh,47cqw) }
+.mp-bd-stage.press.spread-open .hero-block { transform:translateX(50%) }
+@media(prefers-reduced-motion:reduce) { .mp-bd-stage.press .volume.pos0 { transition:none } }
 .mp-bd-preview-controls { display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;margin:8px 0 0 }
 .mp-bd-view-switch { display:inline-flex;align-items:stretch;border:1px solid var(--bd-border);border-radius:8px;overflow:visible }
 .mp-bd-view-switch button { min-height:44px;padding:0 17px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:600 }
@@ -591,8 +291,7 @@ const BOOK_DETAIL_CSS = `
   .mp-bd-current,.mp-bd-breadcrumb-separator { display:none }
   .mp-bd-layout { grid-template-columns:minmax(0,1fr);gap:20px }
   .mp-bd-visual { position:static }
-  .mp-bd-stage {height:clamp(190px,29svh,255px)}
-  .mp-bd-fallback { width:min(50%,175px);height:88% }
+  .mp-bd-stage {height:clamp(255px,37svh,355px)}
   .mp-bd-preview-controls { margin:4px 0 0;gap:10px;justify-content:center }
   .mp-bd-view-switch button { min-height:44px;padding:0 12px;font-size:12px }
   .mp-bd-drag-hint {font-size:11px;gap:4px}
@@ -616,7 +315,7 @@ const BOOK_DETAIL_CSS = `
   .mp-bd-container {padding-inline:16px}
   .mp-bd-drag-hint {font-size:11px}
   .mp-bd-view-switch button {padding-inline:9px;font-size:12px}
-  .mp-bd-stage {height:200px}
+  .mp-bd-stage {height:250px}
 }
 @media(min-width:768px) and (max-height:760px) {
   .mp-bd-container {padding-top:12px;padding-bottom:20px}

@@ -1,0 +1,75 @@
+/* Responsive type scale from the storefront reference. */
+@font-face {font-family:DMSans;font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/editorial/dm-sans.woff2) format("woff2")}
+:root {
+  --type-hero: clamp(44px, 5.25vw, 56px);
+  --type-page-title: clamp(30px, 3.35vw, 38px);
+  --type-section: clamp(28px, 2.75vw, 38px);
+  --type-body: 16px;
+}
+.press .brand { font-family: DMSans, Arial, sans-serif; }
+body, .press, .reader-account { font-family: var(--sans); font-size: var(--type-body); }
+.press :is(nav a, nav button, .btn, .link, .textlink, .meta, .amount, .field, input, select, textarea, summary, .tag, .green, .steps, .cap, .eyebrow, .sort, .settings, .by, small) { font-family: var(--sans); }
+.press .top nav a, .press .menu nav a { font-weight: 600; letter-spacing: 0.002em; }
+.press :is(.btn, .link, summary) { font-weight: 600; font-size: 15px; }
+.press .btn.small { font-size: 14px; }
+.press #selection .btn { font-size: 16px; }
+.press :is(input, select, textarea) { font-size: 16px; }
+.press .currency button { font-size: 13px; font-weight: 600; }
+.press :is(.eyebrow, .cap), .press .intro .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.135em; }
+.press .eyebrow { line-height: 1.55; }
+.press :is(h1, h2, h3, blockquote, .serif, .spine, .openbook, .mini b) { font-family: var(--serif); }
+.press h1 { font-size: var(--type-page-title); letter-spacing: -0.024em; line-height: 1.16; }
+.press h2, .press blockquote { font-size: var(--type-section); letter-spacing: -0.025em; line-height: 1.2; }
+.press h3 { letter-spacing: -0.015em; line-height: 1.28; }
+.press .info h1 { font-size: var(--type-page-title); }
+.press .intro h1 { font-size: var(--type-hero); line-height: 1.1; letter-spacing: -0.031em; font-weight: 400; }
+.press .intro h1 em { font-style: italic; letter-spacing: -0.026em; }
+.press .intro > p:last-child { font-size: clamp(16px, 1.35vw, 18px); line-height: 1.5; letter-spacing: 0; }
+.press .featuretext h2 { font-size: clamp(23px, 2vw, 29px); line-height: 1.24; letter-spacing: -0.019em; font-weight: 500; }
+.press :is(.meta, .by) { font-size: 15px; }
+.press .meta b { font-weight: 700; }
+.press .meta b, .press .amount, .press .grand, .press .card strong, .press .lineitem strong { font-variant-numeric: tabular-nums lining-nums; }
+.press :is(.field, .tag, .green, .note) { font-size: 14px; }
+.press .card h3 { font-size: clamp(18px, 1.4vw, 22px); line-height: 1.28; letter-spacing: -0.012em; font-weight: 500; }
+.press .card .cap { font-size: 13px; font-weight: 400; letter-spacing: 0.015em; }
+.press .card .spread { font-size: 17px; }
+.press .info p:not(.row), .press .copy p, .press .story p:not(.cap) { font-size: 16px; }
+.press .essay > p { font: 400 18px/1.7 var(--sans); }
+.press .letter h2 { font-size: clamp(24px, 2.1vw, 33px); }
+.press footer .feet a { font-size: 15px; }
+.press .stats strong, .account-stats strong { font-family: var(--sans); font-weight: 600; }
+.press .boxhead h2 { font-size: 26px; }
+@media (max-width: 960px) {
+  .press .intro h1 { font-size: clamp(43px, 5.9vw, 56px); }
+  .press .intro .eyebrow { font-size: 12px; }
+  .press .sectiontitle h2 { font-size: 28px; }
+  .press .meta { font-size: 14px; }
+  .press .card h3 { font-size: 18px; }
+}
+@media (max-width: 720px) {
+  .press .intro h1 { font-size: clamp(44px, 11.4vw, 56px); line-height: 1.075; }
+  .press .intro > p:last-child { font-size: 16px; }
+  .press .featuretext h2 { font-size: clamp(22px, 6vw, 26px); }
+  .press .intro .eyebrow, .press .eyebrow, .press .cap { font-size: 12px; letter-spacing: 0.105em; }
+  .press .card .cap { letter-spacing: 0; font-size: 13px; }
+  .press .sectiontitle .link { font-size: 14px; }
+  .press .sectiontitle h2 { font-size: clamp(26px, 7.15vw, 30px); }
+  .press .btn.small { font-size: 13px; }
+  .press .letter h2 { font-size: 26px; }
+  .press .info h1 { font-size: clamp(30px, 8vw, 35px); }
+  .press #filters select { font-size: 14px; }
+}
+@media (max-width: 390px) {
+  .press .meta { letter-spacing: -0.01em; }
+}
+@media (max-width: 375px) {
+  .press .sectiontitle h2 { font-size: 24px; }
+  .press .sectiontitle .link { font-size: 13px; }
+  .press .meta { font-size: 13px; }
+}
+@media (max-width: 350px) {
+  .press .intro h1 { font-size: 40px; }
+  .press #selection .btn { font-size: 14px; }
+  .press .sectiontitle h2 { font-size: 22px; }
+  .press .card .cap { font-size: 12px; }
+}

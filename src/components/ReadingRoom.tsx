@@ -452,7 +452,7 @@ export function ReadingRoom({ initialView, category, initialQuery = "", initialL
     </section>}
 
     {visible.length > 0 && <div className="rr-shelves" data-view={view} ref={shelvesRef} style={{ "--columns": columns } as CSSProperties}>
-      {view === "spines" && <SpineShelf books={visible} />}
+      {view === "spines" && <SpineShelf books={visible} width={containerWidth} />}
       {view === "covers" && rows.map((row, rowIndex) => <div className="rr-shelf-row" key={`${safePage}-${rowIndex}`} role="group" aria-label={`Shelf ${rowIndex + 1}`}>
         <span className="rr-shelf-number" aria-hidden="true">{String(rowIndex + 1).padStart(2, "0")}</span>
         {row.map((product, index) => {

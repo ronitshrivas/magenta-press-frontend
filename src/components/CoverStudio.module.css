@@ -10,7 +10,7 @@
 :global(.dark) .studio { --accent:#ff9acb }
 .heading,.studio h4,.actions {display:flex;align-items:center;gap:8px}
 .heading {justify-content:space-between;flex-wrap:wrap}
-.heading h3 {font:600 22px/1.25 Georgia,serif}
+.heading h3 {font:600 22px/1.25 var(--serif)}
 .studio p {font-size:12px;color:var(--form-text);line-height:1.5}
 .studio h4 {font-weight:650;font-size:14px}
 .studio h4 svg {color:var(--accent)}
@@ -33,7 +33,7 @@
 .art {
   display:flex;align-items:center;justify-content:center;position:absolute;inset:0;
   background:#ede4d9 center/100% 100% no-repeat;color:#79425b;
-  font:600 13px Georgia,serif;white-space:nowrap;overflow:hidden;
+  font:600 13px var(--serif);white-space:nowrap;overflow:hidden;
 }
 .jacket button:nth-child(2) .art,.book>div:nth-child(3) .art,.panels>div:nth-child(2) .art {
   writing-mode:vertical-rl;background-color:#662040;color:#fff3df;font-size:11px;

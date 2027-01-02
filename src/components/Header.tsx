@@ -109,7 +109,7 @@ export function Header() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`group flex min-h-[58px] items-center justify-between gap-4 py-3.5 font-editorial text-[22px] font-normal leading-tight tracking-[-0.012em] transition-colors hover:text-action ${active ? "text-action" : "text-ink"}`}
+                  className={`group flex min-h-[58px] items-center justify-between gap-4 py-3.5 font-sans text-[20px] font-semibold leading-tight tracking-[0.002em] transition-colors hover:text-action ${active ? "text-action" : "text-ink"}`}
                 >
                   <span className="flex min-w-0 items-center gap-4">
                     <Icon

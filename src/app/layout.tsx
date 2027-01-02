@@ -11,6 +11,7 @@ import "./reader.css";
 import "./portal.css";
 import "./workspace.css";
 import "./admin-forms.css";
+import "./typography.css";
 
 const defaultTitle = "MagentaPress — Spiritual Books by Sri M & Living Wisdom";
 const defaultDescription =
