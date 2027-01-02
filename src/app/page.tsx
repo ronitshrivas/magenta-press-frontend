@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { HomeExperience } from "@/components/HomeExperience";
 import { DEFAULT_OG_IMAGE, DEFAULT_SEO_KEYWORDS, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/seo";
-import { getNewsPosts } from "@/lib/server/catalogue";
+import { getLatestBooks, getNewsPosts } from "@/lib/server/catalogue";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +29,9 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const news = await getNewsPosts(1, 3).then(result => result.items).catch(() => []);
-  return <HomeExperience news={news} />;
+  const [news, latestBooks] = await Promise.all([
+    getNewsPosts(1, 3).then(result => result.items).catch(() => []),
+    getLatestBooks(),
+  ]);
+  return <HomeExperience news={news} latestBooks={latestBooks} />;
 }

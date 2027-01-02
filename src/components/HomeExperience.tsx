@@ -10,12 +10,13 @@ import { LivingCollectionHero } from "./LivingCollectionHero";
 import { ProductCard } from "./ProductCard";
 import { NewsCover } from "./NewsCover";
 import { coverIndex } from "@/lib/image-url";
+import { homepageShelf, storefrontPrice } from "@/lib/commerce";
 import { formatNewsDate } from "@/lib/news";
-import type { NewsPostSummary } from "@/types";
+import type { NewsPostSummary, ProductSummary } from "@/types";
 
 
-export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
-  const { products, cms } = useStore();
+export function HomeExperience({ news, latestBooks }: { news: NewsPostSummary[]; latestBooks: ProductSummary[] | null }) {
+  const { products, currency } = useStore();
   const [spines, setSpines] = useState(true);
   const catalogue = new Map(products.map(product => [product.id, product]));
   const select = (ids: string[]) => Array.from(new Set(ids)).flatMap(id => catalogue.get(id) ?? []);
@@ -24,11 +25,15 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
       ?? products.find(book => coverIndex(book) === index);
     return match ? [match.id] : [];
   });
-  const featured = select([...curated(products.some(book => coverIndex(book) === 2) ? [1, 2, 0] : [1, 6, 0]), ...cms.featuredProductIds, ...catalogue.keys()]).slice(0, 3);
-  const picks = select([...curated([6, 0, 3, 5, 4, 2, 1]), ...catalogue.keys()]).slice(0, 10);
+  // Preserve the API's newest-first order while using the shopper's selected currency.
+  const heroBooks = (latestBooks ?? products)
+    .map(book => catalogue.get(book.id) ?? storefrontPrice(book, currency))
+    .filter(book => !book.status || book.status === "published")
+    .slice(0, 3);
+  const picks = homepageShelf(products, select([...curated([6, 0, 3, 5, 4, 2, 1]), ...catalogue.keys()]));
 
   return <div className="press">
-    <LivingCollectionHero products={featured} />
+    <LivingCollectionHero products={heroBooks} />
     <section className="wrap press-section" id="shelf">
       <div className="sectiontitle">
         <div><p className="eyebrow">The reading room</p><h2>New on the shelf</h2></div>
@@ -41,7 +46,7 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
         </div>
       </div>
       {spines ? <SpineShelf books={picks} featured /> :
-        <div className="books">{picks.slice(0,5).map(product => <ProductCard product={product} key={product.id} />)}</div>}
+        <div className="books">{picks.map(product => <ProductCard product={product} key={product.id} />)}</div>}
     </section>
     {news.length > 0 && <section className="paper press-section"><div className="wrap">
       <div className="sectiontitle"><div><p className="eyebrow">From Magenta Press</p><h2>News &amp; stories</h2></div>

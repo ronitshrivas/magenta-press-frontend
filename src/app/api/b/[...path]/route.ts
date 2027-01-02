@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import {
-  ACCESS_COOKIE, API_BASE, REFRESH_COOKIE,
+  ACCESS_COOKIE, API_BASE, REFRESH_COOKIE, CATALOGUE_TAG,
   accessCookieOptions, decodeJwtPayload, jwtExpiring, refreshCookieOptions, refreshTokens
 } from "@/lib/server/backend";
 import type { AuthResponse } from "@/types";
@@ -255,6 +256,9 @@ async function handler(request: NextRequest, { params }: { params: Promise<{ pat
 
   const text = await upstream.text();
   const response = passthrough(upstream, text);
+  if (upstream.ok && (method === "PUT" || method === "DELETE") && /^admin\/products\/[^/]+$/.test(path)) {
+    revalidateTag(CATALOGUE_TAG, { expire: 0 });
+  }
   if (rotated) applyAuthCookies(response, rotated);
   // change-password / reset-password revoke sessions — drop local cookies on success.
   if ((path === "auth/change-password" || path === "auth/reset-password") && upstream.ok) clearAuthCookies(response);

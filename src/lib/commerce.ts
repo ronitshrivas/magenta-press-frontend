@@ -63,6 +63,12 @@ export function formatProductPrice(product: ProductSummary) {
   return formatMoney(product.priceMinor, product.currency);
 }
 
+export function homepageShelf(products: ProductSummary[], fallback: ProductSummary[]) {
+  const published = (book: ProductSummary) => !book.status || book.status === "published";
+  const featured = products.filter(book => book.featured && published(book));
+  return featured.length ? featured : fallback.filter(published).slice(0, 10);
+}
+
 export function toSummary(product: Product): ProductSummary {
   return {
     id: product.id, slug: product.slug, title: product.title, author: product.author,

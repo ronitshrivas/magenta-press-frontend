@@ -7,6 +7,7 @@ export const API_BASE = (process.env.API_BASE_URL || "http://localhost:5254").re
 
 export const ACCESS_COOKIE = "mp_access";
 export const REFRESH_COOKIE = "mp_refresh";
+export const CATALOGUE_TAG = "storefront-catalogue";
 
 const secure = process.env.NODE_ENV === "production";
 
@@ -23,7 +24,7 @@ export function refreshCookieOptions(expiresAt: string) {
 export async function backendPublicFetch<T>(path: string, revalidate = 60): Promise<T> {
   const response = await fetch(`${API_BASE}/api/${path}`, {
     headers: { Accept: "application/json" },
-    next: { revalidate },
+    next: { revalidate, tags: path.startsWith("books?") ? [CATALOGUE_TAG] : [] },
     signal: AbortSignal.timeout(10_000)
   });
   if (!response.ok) throw new Error(`Backend ${response.status} for ${path}`);

@@ -33,6 +33,16 @@ export async function getProductSummaries(): Promise<ProductSummary[]> {
   }
 }
 
+export async function getLatestBooks(): Promise<ProductSummary[] | null> {
+  try {
+    const page = await backendPublicFetch<PagedResult<ProductSummary>>("books?sort=newest&page=1&pageSize=3&currency=INR");
+    return page.items;
+  } catch (error) {
+    console.warn("[catalogue] Newest books unavailable, using catalogue order", error instanceof Error ? error.message : "");
+    return null;
+  }
+}
+
 export async function getProduct(slug: string): Promise<Product | null> {
   try {
     return await backendPublicFetch<Product>(`books/${encodeURIComponent(slug)}`);

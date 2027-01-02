@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { homepageShelf } from "@/lib/commerce";
 import { loadPricedCatalogue, storefrontPrice, formatProductPrice, calculateShipping, canTransitionOrder, cartSubtotal, filterProducts, formatMoney, isServiceablePincode, validQuantity } from "@/lib/commerce";
 import type { CartLine, ProductSummary, ShippingSettings } from "@/types";
 
@@ -6,6 +7,15 @@ const shipping: ShippingSettings = { baseRateMinor: 9000, freeShippingThresholdM
 const product: ProductSummary = { id: "1", slug: "book", title: "A Book", author: "Author", shortDescription: "Test book description", language: "English", image: "/book.webp", price: 100, priceMinor: 10000, currency: "INR", availability: "available", stock: null, trackInventory: false, category: "books", series: "Series", featured: false, type: "physical_book", status: "published" };
 const line: CartLine = { bookId: "1", quantity: 2, title: "A Book", author: "Author", type: "physical_book", slug: "book", image: "/book.webp", priceMinor: 10000, currency: "INR", language: "English", availability: "available", lineTotalMinor: 20000 };
 describe("commerce invariants", () => {
+  it("shows every featured public book in catalogue order, including those beyond ten", () => {
+    const picks = Array.from({ length: 12 }, (_, i) => ({ ...product, id: String(i + 10), featured: true, status: undefined }));
+    expect(homepageShelf([product, ...picks, { ...product, featured: true, status: "draft" },
+      { ...product, featured: true, status: "deleted" }], [product])).toEqual(picks);
+    expect(homepageShelf([{ ...picks[0], featured: false }, ...picks.slice(1)], [product])).toEqual(picks.slice(1));
+  });
+  it("uses the curated fallback only when no public books are featured", () => {
+    expect(homepageShelf([product], [{ ...product, status: "draft" }, product])).toEqual([product]);
+  });
   it("matches separate currency responses by ID without converting INR", async () => {
     const second = { ...product, id: "2" };
     const books = await loadPricedCatalogue(async path => ({
