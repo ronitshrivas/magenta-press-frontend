@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { AdminEditor } from "./AdminEditor";
 import { TermAutocomplete, type TermOption } from "./TermAutocomplete";
-import { Pencil, Plus, Search, Trash2, Upload, ImageIcon } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, ImageIcon } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { BookLoader } from "@/components/BookLoader";
 import { api } from "@/lib/api";
 import { formatMoney, searchProducts, toSummary, usdMinor, withUsdPrice } from "@/lib/commerce";
-import { imageUrl, coverUrl } from "@/lib/image-url";
+import { CoverStudio, validCoverPath } from "./CoverStudio";
+import { coverUrl } from "@/lib/image-url";
 import type { Availability, Language, PagedResult, Product, ProductStatus, ProductSummary, ProductType, SeriesDto } from "@/types";
 
 export function AdminProducts() {
@@ -262,32 +263,8 @@ function ProductEditor({
   const [customSlug, setCustomSlug] = useState(Boolean(initial.slug));
   const slug = customSlug ? product.slug : [product.title, product.language].join("-").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const [uploading, setUploading] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const backFileInput = useRef<HTMLInputElement>(null);
+  const [editingJacket, setEditingJacket] = useState(false);
   const set = <K extends keyof Product>(key: K, value: Product[K]) => setProduct(current => ({ ...current, [key]: value }));
-  const validImage = !product.image || /^(https:\/\/|\/)[^\s]+$/.test(product.image);
-  const validBackImage = !product.backImage || /^(https:\/\/|\/)[^\s]+$/.test(product.backImage);
-  const uploadImage = async (file?: File, side: "front" | "back" = "front") => {
-    if (!file) return;
-    if (side === "front" && fileInput.current) fileInput.current.value = "";
-    if (side === "back" && backFileInput.current) backFileInput.current.value = "";
-    setNotice("");
-    if (file.size > 5 * 1024 * 1024) { setNotice("Choose an image smaller than 5 MB."); return; }
-    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) { setNotice("Choose a JPEG, PNG, WebP, or GIF image."); return; }
-    setUploading(true);
-    try {
-      const optimized = await optimizeCoverImage(file);
-      const uploaded = await api.upload<{ url: string }>("admin/uploads", optimized);
-      if (!uploaded.url.startsWith("/uploads/")) throw new Error("The backend returned an invalid image path.");
-      setProduct(current => side === "front" ? ({ ...current, image: uploaded.url }) : ({ ...current, backImage: uploaded.url }));
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Image upload failed");
-    } finally {
-      setUploading(false);
-      if (fileInput.current) fileInput.current.value = "";
-      if (backFileInput.current) backFileInput.current.value = "";
-    }
-  };
   const save = async () => {
     setNotice("");
     const fail = (index: number, message: string): never => { setTab(index); throw new Error(message); };
@@ -299,7 +276,8 @@ function ProductEditor({
     if (!validPrice(price) || !validPrice(priceUsd) || (product.mrp ?? 0) < 0) fail(1,"Enter INR and USD prices with up to two decimal places and a non-negative MRP.");
     if (product.trackInventory && (product.stock == null || !Number.isSafeInteger(product.stock) || product.stock < 0)) fail(1, "Enter the number of copies in stock.");
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) fail(2,"Enter a URL slug using lowercase letters, numbers and hyphens.");
-    if (!product.image || !validImage || !validBackImage) fail(3,"Choose a front cover and check the image paths.");
+    if (editingJacket) fail(3, "Apply the jacket panels or discard the jacket before saving.");
+    if (!product.image || ![product.image, product.backImage, product.spineImage].every(validCoverPath)) fail(3,"Choose a front cover and check the image paths.");
     await onSave({
       ...product, title: product.title.trim(), author: product.author.trim(), language: product.language.trim(),
       currency: "INR", priceUsd: dollars, priceMinorUsd: Math.round(dollars * 100),
@@ -383,37 +361,15 @@ function ProductEditor({
               </div>
             </details>
     </div>}
-    {tab === 3 && <>
-      <div className="editor-covers">
-        {(["front","back"] as const).map(side => {
-          const front = side === "front";
-          const name = front ? "Front cover" : "Back cover";
-          const url = (front ? product.image : product.backImage) || "";
-          const previewUrl = url || (!front ? "/images/placeholder.jpg" : "");
-          const valid = front ? validImage : validBackImage;
-          const ref = front ? fileInput : backFileInput;
-          const change = (path: string) => {
-            setNotice("");
-            if (front) set("image",path);
-            else set("backImage",path || undefined);
-          };
-          return <div className="editor-cover" key={side}>
-            <strong>{name}</strong>
-            {previewUrl && valid ? <Image src={imageUrl(previewUrl)} alt={name + " preview"} width={94} height={138} unoptimized />
-              : <span className="editor-placeholder"><ImageIcon size={25} /></span>}
-            <input hidden ref={ref} type="file" accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={event => void uploadImage(event.target.files?.[0],side)} />
-            <button type="button" className="a-btn a-btn-outline" disabled={uploading} aria-label={"Choose " + name.toLowerCase()} onClick={() => ref.current?.click()}>
-              <Upload size={16} />Choose file
-            </button>
-            <button type="button" className="editor-link" aria-label={"Remove " + name.toLowerCase()} disabled={!url || uploading} onClick={() => change("")}>Remove</button>
-            <input className="a-input" placeholder="Image URL or path" aria-label={name + " URL"} value={url} disabled={uploading} onChange={event => change(event.target.value.trim())} />
-            {!valid && <small>Use a site path or HTTPS URL.</small>}
-          </div>;
-        })}
-      </div>
-      <p className="editor-help" role="status">{uploading ? "Uploading cover..." : "JPG, PNG, WebP or GIF up to 5 MB. The back cover is optional."}</p>
-    </>}
+    <div hidden={tab !== 3}>
+      <CoverStudio product={product} busy={uploading} setBusy={setUploading} setNotice={setNotice}
+        onJacketChange={setEditingJacket} onChange={patch => setProduct(current => ({ ...current, ...patch }))}
+        upload={async file => {
+          const result = await api.upload<{ url: string }>("admin/uploads", await optimizeCoverImage(file));
+          if (!result.url.startsWith("/uploads/")) throw new Error("The backend returned an invalid image path.");
+          return result.url;
+        }} />
+    </div>
   </AdminEditor>;
 }
 

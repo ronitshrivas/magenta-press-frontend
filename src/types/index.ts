@@ -46,6 +46,7 @@ export interface Product {
   shippingNote: string;
   image: string;
   backImage?: string;
+  spineImage?: string | null;
   images: string[];
   editions: Edition[];
   featured: boolean;
@@ -58,7 +59,7 @@ export interface Product {
 }
 
 export interface ProductSummary extends Pick<Product,
-  "id" | "slug" | "title" | "author" | "shortDescription" | "edition" | "language" | "image" | "backImage" | "price" | "priceMinor" | "priceUsd" | "priceMinorUsd" |
+  "id" | "slug" | "title" | "author" | "shortDescription" | "edition" | "language" | "image" | "backImage" | "spineImage" | "price" | "priceMinor" | "priceUsd" | "priceMinorUsd" |
   "currency" | "currencySymbol" | "mrp" | "availability" | "stock" | "trackInventory" | "category" | "series" | "featured" | "type" | "status"> {}
 
 export interface NewsPostSummary {

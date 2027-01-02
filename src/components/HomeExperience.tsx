@@ -1,18 +1,18 @@
 ﻿"use client";
 
+import { SpineShelf } from "./SpineShelf";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { ArrowRight, Grid2x2, Library } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { LivingCollectionHero } from "./LivingCollectionHero";
-import { ProductCard, displayTitle } from "./ProductCard";
+import { ProductCard } from "./ProductCard";
 import { NewsCover } from "./NewsCover";
 import { coverIndex } from "@/lib/image-url";
 import { formatNewsDate } from "@/lib/news";
 import type { NewsPostSummary } from "@/types";
 
-const shades = ["#7e254b", "#243e39", "#8b533b", "#343747", "#785833"];
 
 export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
   const { products, cms } = useStore();
@@ -40,11 +40,7 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
           <Link href="/shop/books" className="link">View all books <ArrowRight size={16} /></Link>
         </div>
       </div>
-      {spines ? <div className="spines">{picks.map((book,i) =>
-        <Link key={book.id} className="spine" href={"/" + book.slug} title={book.title}
-          style={{ "--shade": shades[i % shades.length], "--rise": (i % 3 * 14) + "px" } as React.CSSProperties}>
-          <span>{displayTitle(book)}</span><i>m</i>
-        </Link>)}</div> :
+      {spines ? <SpineShelf books={picks} featured /> :
         <div className="books">{picks.slice(0,5).map(product => <ProductCard product={product} key={product.id} />)}</div>}
     </section>
     {news.length > 0 && <section className="paper press-section"><div className="wrap">
@@ -57,7 +53,7 @@ export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
       </Link>)}</div>
     </div></section>}
     <section className="wrap press-section authorQuote">
-      <Image width={265} height={265} src="/assets/editorial/sri-m.jpg" alt="Sri M" />
+      <Image width={1013} height={1024} sizes="(max-width: 600px) 132px, 265px" style={{ height: "auto" }} src="/assets/editorial/sri-m.jpg" alt="Sri M" />
       <div><p className="eyebrow">About Sri M</p><blockquote>“Spiritual evolution is not diverse from regular living.”</blockquote>
         <Link className="link" href="/page/about-sri-m">Read his story <ArrowRight size={16} /></Link></div>
     </section>

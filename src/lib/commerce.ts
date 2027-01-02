@@ -66,7 +66,7 @@ export function formatProductPrice(product: ProductSummary) {
 export function toSummary(product: Product): ProductSummary {
   return {
     id: product.id, slug: product.slug, title: product.title, author: product.author,
-    shortDescription: product.shortDescription, edition: product.edition, language: product.language, image: product.image, backImage: product.backImage, price: product.price,
+    shortDescription: product.shortDescription, edition: product.edition, language: product.language, image: product.image, backImage: product.backImage, spineImage: product.spineImage, price: product.price,
     priceMinor: product.priceMinor, priceUsd: product.priceUsd, priceMinorUsd: product.priceMinorUsd, currency: product.currency, currencySymbol: product.currencySymbol, mrp: product.mrp,
     availability: product.availability,
     stock: product.stock ?? null, trackInventory: product.trackInventory, category: product.category,

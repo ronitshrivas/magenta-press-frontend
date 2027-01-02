@@ -101,10 +101,10 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
       back.position.z = -BOOK_DEPTH / 2 - 0.027;
       root.add(back);
 
-      const spineMap = spineTexture(product, cloth);
+      const spineMap = spineTexture(product, cloth, () => { hasRendered = false; });
       const spine = new THREE.Mesh(
         new THREE.BoxGeometry(0.065, BOOK_HEIGHT, BOOK_DEPTH + 0.07),
-        [new THREE.MeshStandardMaterial({ map: spineMap, roughness: 0.8 }), backMaterial, backMaterial, backMaterial, backMaterial, backMaterial]
+        [backMaterial, new THREE.MeshStandardMaterial({ map: spineMap, roughness: 0.8 }), backMaterial, backMaterial, backMaterial, backMaterial]
       );
       spine.position.x = -BOOK_WIDTH / 2 + 0.015;
       root.add(spine);
@@ -350,7 +350,8 @@ export default function LivingBookScene(props: LivingBookSceneProps) {
         } else if (!isActive || isOpen) {
           rig.flipSpin = 0;
         }
-        const baseRotation = isActive ? (isOpen ? 0.06 : (canFloat ? 0.04 : -0.28)) : -offset * 0.19;
+        const closedRotation = state.products[index].spineImage ? 0.34 : canFloat ? 0.04 : -0.28;
+        const baseRotation = isActive ? (isOpen ? 0.06 : closedRotation) : -offset * 0.19;
         const targetRotation = baseRotation + floatRotation + (isActive ? dragRotation : 0) + rig.flipSpin;
         rig.root.rotation.y = THREE.MathUtils.lerp(prevRotY, targetRotation, positionEase);
         rig.root.rotation.x = THREE.MathUtils.lerp(rig.root.rotation.x, isOpen ? -0.04 : -0.07, positionEase);

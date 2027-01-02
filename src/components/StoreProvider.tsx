@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { calculateShipping, cartSubtotal, storefrontPrice, toSummary, hasPrice, loadPricedCatalogue, withUsdPrice } from "@/lib/commerce";
 import { defaultShipping } from "@/lib/defaults";
 import { api, ApiError } from "@/lib/api";
@@ -110,7 +111,9 @@ export function StoreProvider({
 
   // A statically rendered cart may predate the last price edit. Refresh the base
   // catalogue once, keeping both admin-entered prices in the same record.
-  const refreshPrices = hydrated && (cart.length > 0 || currency === "USD") && catalogue === initialProducts;
+  const pathname = usePathname();
+  const reviewingCart = pathname === "/cart" || pathname === "/checkout";
+  const refreshPrices = hydrated && reviewingCart && cart.length > 0 && catalogue === initialProducts;
   useEffect(() => {
     if (!refreshPrices) return;
     let active = true;
@@ -190,7 +193,9 @@ export function StoreProvider({
   // Session bootstrap: the proxy refreshes expired access tokens transparently.
   useEffect(() => {
     let active = true;
-    (async () => {
+    // Skip the discarded mount when development Strict Mode replays effects.
+    queueMicrotask(async () => {
+      if (!active) return;
       try {
         const profile = await api.get<UserProfile>("auth/me");
         if (!active) return;
@@ -207,7 +212,7 @@ export function StoreProvider({
       } finally {
         if (active) setHydrated(true);
       }
-    })();
+    });
     return () => { active = false; };
   }, [mergeGuestState, loadAccount, refreshAdminEnquiries]);
 
@@ -433,6 +438,7 @@ export function StoreProvider({
       sourceImages: product.sourceImages ?? [],
       image: product.image,
       backImage: product.backImage ?? null,
+      spineImage: product.spineImage || null,
       images: product.images,
       status: product.status ?? "published",
       featured: product.featured,

@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ReadingRoom } from "@/components/ReadingRoom";
@@ -55,8 +56,8 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
 }
 
 export default async function CategoryPage({ params, searchParams }: { params: Promise<{ category: string }>; searchParams: Search }) {
-  const [{ category: slug }, search] = await Promise.all([params, searchParams]);
+  const [{ category: slug }, search, preferences] = await Promise.all([params, searchParams, cookies()]);
   const category = await getShopCategory(slug);
   if (!category) notFound();
-  return <div className="rr-page min-h-screen"><div className="shell section-space pt-4 md:pt-6"><ReadingRoom category={category} initialQuery={value(search.q)} initialLanguage={value(search.language)} initialAvailability={value(search.availability)} initialPrice={value(search.price)} initialSeries={value(search.series)} initialSort={value(search.sort) || "popular"} initialPage={Number(value(search.page)) || 1} /></div></div>;
+  return <div className="rr-page min-h-screen"><div className="shell section-space pt-4 md:pt-6"><ReadingRoom initialView={preferences.get("magentapress-view")?.value} category={category} initialQuery={value(search.q)} initialLanguage={value(search.language)} initialAvailability={value(search.availability)} initialPrice={value(search.price)} initialSeries={value(search.series)} initialSort={value(search.sort) || "popular"} initialPage={Number(value(search.page)) || 1} /></div></div>;
 }

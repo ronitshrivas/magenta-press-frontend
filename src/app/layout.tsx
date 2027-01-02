@@ -3,7 +3,6 @@ import { SiteChrome } from "@/components/SiteChrome";
 import { Toasts } from "@/components/Toasts";
 import { StoreProvider } from "@/components/StoreProvider";
 import { ClientRuntime } from "@/components/ServiceWorker";
-import { PageTransition } from "@/components/PageTransition";
 import { DEFAULT_OG_IMAGE, DEFAULT_SEO_KEYWORDS, SITE_NAME, SITE_URL, absoluteUrl, safeJsonLd } from "@/lib/seo";
 import { getCategories, getCms, getProductSummaries } from "@/lib/server/catalogue";
 import "./globals.css";
@@ -89,12 +88,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ];
 
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       <body>
         <ClientRuntime>
           <StoreProvider initialProducts={products} initialCategories={categories} initialCms={cms}>
             <SiteChrome>
-              <PageTransition>{children}</PageTransition>
+              <main className="min-h-[60dvh]">{children}</main>
             </SiteChrome>
             <Toasts />
           </StoreProvider>

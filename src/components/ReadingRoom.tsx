@@ -1,5 +1,7 @@
 "use client";
 
+import { SpineShelf } from "./SpineShelf";
+import { BookArtwork } from "./BookArtwork";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -102,6 +104,7 @@ function catalogueResults(base: ProductSummary[], query: string, facets: Facets,
 const spineColorOf = (product: ProductSummary) => SPINE_COLORS[Number(product.id.replace(/\D/g, "") || "0") % SPINE_COLORS.length];
 
 interface Props {
+  initialView?: string;
   category?: Category;
   initialQuery?: string;
   initialLanguage?: string;
@@ -140,17 +143,17 @@ const BookSolid = React.memo(function BookSolid({ product, geo, spine, priority 
         style={{ objectFit: "cover" }}
       />
     </div>
-    <div className="rr-book-face rr-book-back" />
-    <div className="rr-book-face rr-book-spine"><span className="rr-spine-line" /><span className="rr-spine-title">{product.title}</span><span className="rr-spine-publisher">m</span></div>
+    <div className="rr-book-face rr-book-back"><BookArtwork src={product.backImage} /></div>
+    <div className="rr-book-face rr-book-spine"><BookArtwork src={product.spineImage}><span className="rr-spine-line" /><span className="rr-spine-title">{product.title}</span><span className="rr-spine-publisher">m</span></BookArtwork></div>
     <div className="rr-book-face rr-book-pages" />
     <div className="rr-book-face rr-book-top" />
   </div>;
 });
 
-export function ReadingRoom({ category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialPrice = "", initialSeries = "", initialSort = "popular", initialPage = 1, shelfOnly = false }: Props) {
+export function ReadingRoom({ initialView, category, initialQuery = "", initialLanguage = "", initialAvailability = "", initialPrice = "", initialSeries = "", initialSort = "popular", initialPage = 1, shelfOnly = false }: Props) {
   const { products, currency, addToCart } = useStore();
   const router = useRouter();
-  const [view, setView] = useState<View>(shelfOnly ? "spines" : "grid");
+  const [view, setView] = useState<View>(shelfOnly ? "spines" : VIEWS.find(value => value === initialView) ?? "grid");
   const [query, setQuery] = useState(initialQuery);
   const [language, setLanguage] = useState(initialLanguage);
   const [availability, setAvailability] = useState(initialAvailability as Availability | "");
@@ -169,14 +172,6 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const shelvesRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
-
-  useEffect(() => {
-    if (shelfOnly) return;
-    try {
-      const saved = localStorage.getItem("magentapress-view");
-      if (VIEWS.includes(saved as View)) setView(saved as View);
-    } catch { /* storage may be unavailable */ }
-  }, [shelfOnly]);
 
   const base = useMemo(() => {
     if (!category) return products;
@@ -255,24 +250,19 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const mobile = containerWidth > 0 && containerWidth < 650;
   const columns = useMemo(() => {
     const width = containerWidth || 1280;
-    if (view === "spines") return width < 470 ? 4 : width < 850 ? 8 : width < 1160 ? 10 : 12;
     if (view === "covers") return width < 470 ? 3 : width < 850 ? 6 : width < 1160 ? 9 : 12;
     return 1;
   }, [view, containerWidth]);
   const rows = useMemo(() => {
     const chunked: ProductSummary[][] = [];
+    if (view !== "covers") return chunked;
     for (let start = 0; start < visible.length; start += columns) chunked.push(visible.slice(start, start + columns));
     return chunked;
-  }, [visible, columns]);
+  }, [visible, columns, view]);
 
   const geometryFor = (product: ProductSummary): BookGeo => {
     const aspect = DEFAULT_ASPECT;
     const width0 = containerWidth || 1280;
-    if (view === "spines") {
-      const slotWidth = (width0 - 28 - (columns - 1) * 2) / columns;
-      const height = (mobile ? 173 : 191) + (Number(product.id.replace(/\D/g, "") || "0") % 5) * 4;
-      return { width: height * aspect, height, depth: Math.max(24, Math.min(46, slotWidth - 10)) };
-    }
     if (view === "covers") {
       const slotWidth = (width0 - 24 - (columns - 1) * 14) / columns;
       const height = Math.min(mobile ? 153 : 192, Math.max(50, slotWidth - 12) / aspect);
@@ -367,7 +357,7 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
   const changeView = (next: View) => {
     if (shelfOnly) return;
     setView(next);
-    try { localStorage.setItem("magentapress-view", next); } catch { /* storage may be unavailable */ }
+    document.cookie = "magentapress-view=" + next + "; Path=/shop; Max-Age=31536000; SameSite=Lax";
   };
 
   const heading = category?.name || "The reading room";
@@ -462,7 +452,8 @@ export function ReadingRoom({ category, initialQuery = "", initialLanguage = "",
     </section>}
 
     {visible.length > 0 && <div className="rr-shelves" data-view={view} ref={shelvesRef} style={{ "--columns": columns } as CSSProperties}>
-      {(view === "spines" || view === "covers") && rows.map((row, rowIndex) => <div className="rr-shelf-row" key={`${safePage}-${rowIndex}`} role="group" aria-label={`Shelf ${rowIndex + 1}`}>
+      {view === "spines" && <SpineShelf books={visible} />}
+      {view === "covers" && rows.map((row, rowIndex) => <div className="rr-shelf-row" key={`${safePage}-${rowIndex}`} role="group" aria-label={`Shelf ${rowIndex + 1}`}>
         <span className="rr-shelf-number" aria-hidden="true">{String(rowIndex + 1).padStart(2, "0")}</span>
         {row.map((product, index) => {
           const geo = geometryFor(product);

@@ -25,14 +25,14 @@ export function ProductCard({ product, priority = false }: { product: ProductSum
   const saved = wishlist.includes(product.id);
   const tint = coverIndex(product) >= 0 ? coverIndex(product) : (Number(product.id) % 7 || 0);
   return <div className="press book-tile"><article className="card">
-    <Link href={"/" + product.slug} className={"art bg" + tint} aria-label={"View " + product.title}>
+    <Link prefetch={false} href={"/" + product.slug} className={"art bg" + tint} aria-label={"View " + product.title}>
       <BookCover product={product} priority={priority} />
       {product.availability !== "available" && <span className="badge absolute bottom-2 left-2 bg-paper">Unavailable</span>}
     </Link>
     <button className={"ibtn wish" + (saved ? " on" : "")} onClick={() => toggleWishlist(product.id)}
       aria-label={(saved ? "Remove from wishlist, " : "Save to wishlist, ") + product.title} aria-pressed={saved}><Heart size={18} /></button>
     <p className="cap">{product.language}<span>·</span>{bookFormat(product)}</p>
-    <h3><Link href={"/" + product.slug}>{displayTitle(product)}</Link></h3>
+    <h3><Link prefetch={false} href={"/" + product.slug}>{displayTitle(product)}</Link></h3>
     <p className="by">{product.author}</p>
     <div className="spread">
       <strong>{formatProductPrice(product)}

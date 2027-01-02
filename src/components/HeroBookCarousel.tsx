@@ -1,5 +1,6 @@
 "use client";
 
+import { BookArtwork } from "./BookArtwork";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,8 +28,8 @@ function wrapOffset(raw: number, count: number) {
 
 function Book3D({ product }: { product: ProductSummary }) {
   return <div className="book3d">
-    <div className="book3d-face book3d-back" />
-    <div className="book3d-face book3d-spine" />
+    <div className="book3d-face book3d-back"><BookArtwork src={product.backImage} /></div>
+    <div className="book3d-face book3d-spine"><BookArtwork src={product.spineImage} /></div>
     <div className="book3d-face book3d-pages" />
     <div className="book3d-face book3d-cover">
       <Image src={imageUrl(product.image)} alt={`${product.title} cover`} fill sizes="(max-width: 640px) 45vw, 240px" className="object-contain" />

@@ -11,8 +11,17 @@ self.addEventListener("fetch", event => {
   if (["image", "font", "style", "script"].includes(request.destination)) {
     event.respondWith(caches.open(CACHE).then(async cache => {
       const cached = await cache.match(request);
-      const network = fetch(request).then(response => { if (response.ok) cache.put(request, response.clone()); return response; });
-      return cached || network;
+      const path = new URL(request.url).pathname;
+      if (cached && (path.startsWith("/_next/static/") || /^\/api\/media\/uploads\/[a-f0-9]{32}\./i.test(path))) {
+        return cached;
+      }
+      const network = fetch(request).then(response => {
+        if (response.ok) cache.put(request, response.clone()).catch(() => {});
+        return response;
+      });
+      if (!cached) return network;
+      network.catch(() => {});
+      return cached;
     }));
   }
 });

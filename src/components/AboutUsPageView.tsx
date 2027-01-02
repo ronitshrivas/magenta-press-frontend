@@ -60,7 +60,7 @@ export function AboutUsPageView({ page }: { page: ContentPage }) {
         <div key={title}><Icon size={25} /><h3>{title}</h3><p>{body}</p></div>)}</div>
     </div></section>
     <section id="about-sri-m" className="wrap press-section press-duo press-portrait">
-      <Image src="/assets/editorial/sri-m.jpg" width={540} height={540} alt="Sri M" />
+      <Image src="/assets/editorial/sri-m.jpg" width={1013} height={1024} sizes="(max-width: 600px) 90vw, 540px" style={{ height: "auto" }} alt="Sri M" />
       <div>
         <p className="eyebrow">The author behind the press</p>
         <h2>About Sri M</h2>

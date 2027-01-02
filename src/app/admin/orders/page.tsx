@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 import { AdminEditor } from "@/components/AdminEditor";
-import { FileSpreadsheet, RefreshCw, Send, X, XCircle } from "lucide-react";
+import { FileSpreadsheet, RefreshCw, Send, Trash2, X, XCircle } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { useAdminOrders } from "@/hooks/useAdminOrders";
 import { BookLoader } from "@/components/BookLoader";
@@ -21,6 +21,31 @@ const statuses: OrderStatus[] = [
   "cancelled",
 ];
 
+function CustomerDetails({ order }: { order: Order }) {
+  const { address, email } = order;
+  const lines = [
+    address?.line1,
+    address?.line2,
+    [address?.city, address?.state].filter(Boolean).join(", "),
+    [address?.pincode, address?.country].filter(Boolean).join(" · "),
+  ].filter(line => line?.trim());
+
+  return (
+    <section className="grid gap-4 rounded-lg border border-slate-200 p-4 text-sm wrap-anywhere sm:grid-cols-2 dark:border-slate-700">
+      <div className="space-y-1">
+        <h4 className="a-label">Customer</h4>
+        <p className="font-semibold">{address?.fullName || "Name unavailable"}</p>
+        {email && <a className="block hover:underline" href={`mailto:${email}`}>{email}</a>}
+        {address?.phone && <a className="block hover:underline" href={`tel:${address.phone}`}>{address.phone}</a>}
+      </div>
+      <div className="space-y-1">
+        <h4 className="a-label">Shipping address</h4>
+        <address className="whitespace-pre-line not-italic">{lines.join("\n") || "Address unavailable"}</address>
+      </div>
+    </section>
+  );
+}
+
 export default function AdminOrders() {
   const { updateOrder, notify } = useStore();
   const { orders, setRemote, loading, reload } = useAdminOrders();
@@ -28,6 +53,7 @@ export default function AdminOrders() {
   const [status,setStatus] = useState<OrderStatus>("payment_pending");
   const [tracking,setTracking] = useState("");
   const [filter, setFilter] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [summary, setSummary] = useState<OrderSummaryDto | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -41,6 +67,21 @@ export default function AdminOrders() {
   const [adjBusy, setAdjBusy] = useState(false);
 
   const visible = orders.filter(order => !filter || order.status === filter);
+
+  const deleteOrder = async (order: Order) => {
+    if (loading || deletingId !== null) return;
+    if (!window.confirm(`Delete order ${order.id} for ${order.email}?\nTotal: ${formatMoney(order.totalMinor, order.currency)}\n\nThis action cannot be undone from the admin panel.`)) return;
+    setDeletingId(order.id);
+    try {
+      await api.delete(`admin/orders/${encodeURIComponent(order.id)}`);
+      setRemote(current => current.filter(item => item.id !== order.id));
+      notify(`Order ${order.id} deleted`, "info");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not delete order", "error");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const update = async (order: Order, patch: Partial<Order>) => {
     try {
@@ -133,7 +174,7 @@ export default function AdminOrders() {
         </div>
         <div className="flex items-center gap-3">
           <p className="text-xs text-slate-500 dark:text-slate-400">{visible.length} orders in view</p>
-          <button type="button" className="a-btn a-btn-outline" onClick={() => void reload()} disabled={loading}>
+          <button type="button" className="a-btn a-btn-outline" onClick={() => void reload()} disabled={loading || deletingId !== null}>
             <RefreshCw size={13} />Refresh
           </button>
         </div>
@@ -173,7 +214,7 @@ export default function AdminOrders() {
               <th>Status</th>
               <th>Tracking</th>
               <th>Requests</th>
-              <th className="px-4 text-right">Ledger</th>
+              <th className="px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -187,14 +228,14 @@ export default function AdminOrders() {
               </tr>
             )}
             {visible.map(order => (
-              <tr key={order.id}>
+              <tr key={order.id} inert={deletingId === order.id} aria-busy={deletingId === order.id}>
                 <td className="px-4">
                   <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{order.id}</span>
                   <span className="block text-[11px] text-slate-500 dark:text-slate-400">{new Date(order.createdAt).toLocaleDateString("en-IN")}</span>
                 </td>
                 <td>
                   <span className="block max-w-48 truncate font-medium text-slate-900 dark:text-slate-100">{order.email}</span>
-                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{order.address.pincode} · {order.address.country}</span>
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{[order.address?.pincode, order.address?.country].filter(Boolean).join(" · ")}</span>
                 </td>
                 <td className="whitespace-nowrap font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                   {formatMoney(order.totalMinor, order.currency)}
@@ -227,9 +268,16 @@ export default function AdminOrders() {
                   </div>
                 </td>
                 <td className="px-4 text-right">
-                  <button type="button" className="a-btn a-btn-outline" onClick={() => void openSummary(order)}>
-                    <FileSpreadsheet size={13} />Summary
-                  </button>
+                  <div className="flex items-center justify-end gap-3">
+                    <button type="button" className="a-btn a-btn-outline" onClick={() => void openSummary(order)}>
+                      <FileSpreadsheet size={13} />Summary
+                    </button>
+                    <button type="button" aria-label={`Delete order ${order.id}`}
+                      className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-rose-700 hover:underline disabled:opacity-50 dark:text-rose-400"
+                      disabled={loading || deletingId !== null} onClick={() => void deleteOrder(order)}>
+                      <Trash2 size={13} />{deletingId === order.id ? "Deleting…" : "Delete"}
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -282,7 +330,6 @@ export default function AdminOrders() {
                 <h3 id="order-summary-title" className="font-display text-base font-semibold">
                   Order ledger · <span className="font-mono">{selectedOrder.id}</span>
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{selectedOrder.email}</p>
               </div>
               <button type="button" className="a-icon-btn" aria-label="Close" onClick={() => setSelectedOrder(null)}>
                 <X size={18} />
@@ -290,6 +337,7 @@ export default function AdminOrders() {
             </header>
 
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
+              <CustomerDetails order={selectedOrder} />
               {summaryLoading ? (
                 <div className="flex items-center justify-center gap-3 py-10 text-xs text-slate-500">
                   <BookLoader size="sm" label="Loading order ledger" />Loading ledger…

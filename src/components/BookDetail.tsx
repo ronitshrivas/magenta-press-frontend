@@ -88,7 +88,7 @@ function BookDetailScene(props: BookDetailSceneProps) {
 
     const spine = new THREE.Mesh(
       new THREE.BoxGeometry(0.065, BOOK_HEIGHT, BOOK_DEPTH + 0.07),
-      [new THREE.MeshStandardMaterial({ map: spineTexture(product, cloth), roughness: 0.8 }), backMaterial, backMaterial, backMaterial, backMaterial, backMaterial]
+      [backMaterial, new THREE.MeshStandardMaterial({ map: spineTexture(product, cloth), roughness: 0.8 }), backMaterial, backMaterial, backMaterial, backMaterial]
     );
     spine.position.x = -BOOK_WIDTH / 2 + 0.015;
     root.add(spine);
@@ -220,7 +220,7 @@ function BookDetailScene(props: BookDetailSceneProps) {
       root.position.z = THREE.MathUtils.lerp(root.position.z, targetZ, ease);
       const scale = THREE.MathUtils.lerp(root.scale.x, state.opened ? Math.min(mobile ? 0.86 : 0.96, stageAspect * 0.57) : Math.min(1.04, stageAspect * 0.9), ease);
       root.scale.setScalar(scale);
-      root.rotation.y = THREE.MathUtils.lerp(root.rotation.y, (state.opened ? 0.06 : -0.24) + floatRotation + dragRotation, ease);
+      root.rotation.y = THREE.MathUtils.lerp(root.rotation.y, (state.opened ? 0.06 : product.spineImage ? 0.34 : -0.24) + floatRotation + dragRotation, ease);
       root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, state.opened ? -0.04 : -0.06, ease);
       root.rotation.z = THREE.MathUtils.lerp(root.rotation.z, canFloat ? Math.sin(floatPhase) * 0.01 : 0, ease);
       renderer.render(scene, camera);

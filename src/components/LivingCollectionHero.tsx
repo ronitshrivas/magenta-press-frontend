@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { BookArtwork } from "./BookArtwork";
 import Image from "next/image";
 import { imageUrl } from "@/lib/image-url";
 import Link from "next/link";
@@ -46,7 +47,7 @@ export function LivingCollectionHero({ products }: { products: ProductSummary[] 
     angle.current = degrees;
     if (!turn.current) return;
     turn.current.toggleAttribute("data-rotated", degrees % 360 !== 0);
-    turn.current.style.transform = "perspective(1200px) rotateY(" + degrees + "deg)";
+    turn.current.style.setProperty("--drag-angle", degrees + "deg");
   };
   const drag = useRef<{ id: number; x: number; angle: number; width: number } | null>(null);
   const rotated = useRef(false);
@@ -64,11 +65,15 @@ export function LivingCollectionHero({ products }: { products: ProductSummary[] 
   useEffect(() => {
     if (!slug || preview) return;
     let active = true;
-    api.get<Product>("books/" + encodeURIComponent(slug)).then(result => {
-      if (!active || !result?.id) return;
-      const { description, edition, publisher, binding } = result;
-      setPreviews(current => ({ ...current, [slug]: { description, edition, publisher, binding } }));
-    }).catch(() => { /* The catalogue summary is available offline. */ });
+    queueMicrotask(async () => {
+      if (!active) return;
+      try {
+        const result = await api.get<Product>("books/" + encodeURIComponent(slug));
+        if (!active || !result?.id) return;
+        const { description, edition, publisher, binding } = result;
+        setPreviews(current => ({ ...current, [slug]: { description, edition, publisher, binding } }));
+      } catch { /* The catalogue summary is available offline. */ }
+    });
     return () => { active = false; };
   }, [slug, preview]);
 
@@ -126,7 +131,7 @@ export function LivingCollectionHero({ products }: { products: ProductSummary[] 
           }}>
           {products.map((item, i) => {
             const position = (i + count - active) % count;
-            return <button key={item.id} className={"volume pos" + position}
+            return <button key={item.id} className={"volume pos" + position} data-spine={item.spineImage ? "true" : undefined}
               aria-label={(position ? "Feature " : action + " ") + item.title}
               aria-expanded={position ? undefined : open}
               title={position ? item.title : action + " or drag to rotate"}
@@ -154,14 +159,14 @@ export function LivingCollectionHero({ products }: { products: ProductSummary[] 
                 rotate(0);
                 setSpread(spread >= lastSpread ? 0 : spread + 1);
               }}>
-              {position ? <BookCover product={item} priority /> :
+              {position ? <><BookCover product={item} priority />{position === 2 && item.spineImage && <span className="side-spine"><BookArtwork src={item.spineImage} /></span>}</> :
                 <span className="hero-turn" ref={turn} aria-hidden="true">
                   <span className="hero-block">
                     <span className="hero-back">
                       {item.backImage ? <Image src={imageUrl(item.backImage)} fill sizes="280px" alt="" draggable={false} /> :
                         <><b>{displayTitle(item)}</b><small>{excerpt(item)}</small></>}
                     </span>
-                    <span className="hero-edge" /><span className="hero-spine">{displayTitle(item)}</span>
+                    <span className="hero-edge" /><span className="hero-spine"><BookArtwork src={item.spineImage}>{displayTitle(item)}</BookArtwork></span>
                     {Array.from({ length: lastSpread }, (_, index) => {
                       // The front of each leaf is the right page. Its reverse becomes the next left page.
                       const pageNumber = index * 2 - 1;

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { imageUrl } from "@/lib/image-url";
 import type { ProductSummary } from "@/types";
 
 export const BOOK_WIDTH = 1.82;
@@ -90,7 +91,7 @@ export function pageTexture(product: ProductSummary, index: number, side: "title
   return texture;
 }
 
-export function spineTexture(product: ProductSummary, color: string) {
+export function spineTexture(product: ProductSummary, color: string, onLoad?: () => void) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 1024;
@@ -106,6 +107,17 @@ export function spineTexture(product: ProductSummary, color: string) {
   context.restore();
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  if (product.spineImage) {
+    const art = new Image();
+    art.crossOrigin = "anonymous";
+    art.onload = () => {
+      context.drawImage(art, 0, 0, canvas.width, canvas.height);
+      texture.needsUpdate = true;
+      onLoad?.();
+    };
+    texture.addEventListener("dispose", () => { art.onload = null; });
+    art.src = imageUrl(product.spineImage);
+  }
   return texture;
 }
 
