@@ -16,7 +16,7 @@ import type { NewsPostSummary } from "@/types";
 
 export function HomeExperience({ news }: { news: NewsPostSummary[] }) {
   const { products, cms } = useStore();
-  const [spines, setSpines] = useState(false);
+  const [spines, setSpines] = useState(true);
   const catalogue = new Map(products.map(product => [product.id, product]));
   const select = (ids: string[]) => Array.from(new Set(ids)).flatMap(id => catalogue.get(id) ?? []);
   const curated = (order: number[]) => order.flatMap(index => {
